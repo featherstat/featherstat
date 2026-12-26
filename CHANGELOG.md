@@ -22,6 +22,12 @@ here.
   status and no longer the text of the answer.
 - CSV exports mark text that a spreadsheet would run as a formula.
 
+### Fixed
+
+- A clustered server that starts itself over waits for the system to release its own
+  database file. On a very busy machine it could stop with "Could not set lock" and
+  needed the service manager to start it again.
+
 ### Added
 
 - **Three servers that take over from each other.** Every server has a full

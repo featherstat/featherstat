@@ -139,12 +139,10 @@ def caller(port):
     """Which node holds this local port (macOS and Linux: lsof; only asked while a cut is on)."""
     if not cut_off:
         return None
-    for i, n in enumerate(nodes):
-        if n.proc and n.proc.poll() is None:
-            out = subprocess.run(["lsof", "-a", "-p", str(n.proc.pid), f"-iTCP:{port}", "-n", "-P", "-t"], capture_output=True, text=True).stdout
-            if out.strip():
-                return i
-    return None
+    pids = {str(n.proc.pid): i for i, n in enumerate(nodes) if n.proc and n.proc.poll() is None}
+    # one call for all of them: it is slow on a busy machine, and the connection waits for it
+    out = subprocess.run(["lsof", "-a", "-p", ",".join(pids), f"-iTCP:{port}", "-n", "-P", "-t"], capture_output=True, text=True).stdout.split()
+    return pids[out[0]] if out else None
 
 
 def cut(i):
@@ -425,17 +423,27 @@ def do_cut_leader():
     t0 = time.time()
     cut(k)
     note("leader cut off", t0, 6)
-    # the one that is alone must not pretend: it takes nothing and answers nothing
-    try:
-        a = Api(k)
-        a.cookie = admin.cookie
-        a("GET", "/api/health", timeout=12)
+    # the one that is alone must not pretend: it takes nothing and answers nothing. It starts
+    # over as a follower, so for a moment nobody listens; after that it says 503
+    a = Api(k)
+    a.cookie = admin.cookie
+    t1, said = time.time(), None
+    while said != 503 and time.time() - t1 < 15:
+        try:
+            a("GET", "/api/health", timeout=12)
+            said = 200
+        except urllib.error.HTTPError as e:
+            said = e.code
+        except (OSError, http.client.HTTPException) as e:
+            said = e
+            time.sleep(0.1)
+            continue
+        if said != 503:
+            break
+    if said == 200:
         fail(f"node {k} is cut off from the others and still answers")
-    except urllib.error.HTTPError as e:
-        if e.code != 503:
-            fail(f"a node that is cut off answered {e.code}")
-    except OSError as e:
-        fail(f"a node that is cut off should say 503, not {e}")
+    elif said != 503:
+        fail(f"a node that is cut off should say 503, not {said}")
     heal()
 
 

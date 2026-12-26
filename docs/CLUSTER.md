@@ -12,7 +12,7 @@ passes its visitors on to the leader.
 | --- | --- |
 | A server that only follows stops | Nothing |
 | The leader is stopped on purpose (an upgrade) | About 1 second without answers |
-| The leader crashes, loses power or its network | About 5 seconds (4.7 to 6.6) without answers, then another one leads |
+| The leader crashes, loses power or its network | About 5 seconds (4.7 to 6.6) without answers, then another one leads. On an overloaded machine it takes longer: 5 to 10 seconds as a rule, 26 at worst in our tests |
 | A server comes back | It catches up from the others and is ready again |
 | A server comes back with an empty disk | It gets a copy of everything first |
 | Two of three are gone | The last one stops answering and recording, so that it can never disagree with the others. It goes on when one is back |

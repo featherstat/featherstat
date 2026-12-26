@@ -6,3 +6,6 @@ node_modules
 *.duckdb
 *.duckdb.wal
 __pycache__/
+
+/.cloudflare
+/site/dist

@@ -6,6 +6,7 @@ use duckdb::types::{TimeUnit, ValueRef};
 use duckdb::Connection;
 use parking_lot::Mutex;
 use serde_json::Value as J;
+use std::time::Duration;
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -177,6 +178,30 @@ pub struct Db {
     pub needs_rebuild: bool,
 }
 
+/// Set for the program that a cluster node replaces itself with (`Cluster::restart`).
+pub const TAKES_OVER: &str = "FEATHERSTAT_TAKES_OVER_FROM_ITSELF";
+
+/// How long the lock on the file may still belong to this node's former self: on a busy
+/// machine the system can need a moment to let go of what the old program had open.
+/// Any other start says at once that the file is in use.
+fn patience() -> Duration {
+    if std::env::var_os(TAKES_OVER).is_some() { Duration::from_secs(20) } else { Duration::ZERO }
+}
+
+fn open_file(path: &str, patience: Duration) -> duckdb::Result<Connection> {
+    while_locked(patience, || Connection::open(path))
+}
+
+fn while_locked<T, E: std::fmt::Display>(patience: Duration, mut open: impl FnMut() -> Result<T, E>) -> Result<T, E> {
+    let t0 = std::time::Instant::now();
+    loop {
+        match open() {
+            Err(e) if t0.elapsed() < patience && e.to_string().contains("Could not set lock") => std::thread::sleep(Duration::from_millis(50)),
+            r => return r,
+        }
+    }
+}
+
 impl Db {
     pub fn open(path: &str, threads: usize, memory_mb: usize) -> Result<Db> {
         if let Some(dir) = Path::new(path).parent() {
@@ -184,7 +209,7 @@ impl Db {
                 std::fs::create_dir_all(dir).ok();
             }
         }
-        let conn = if path == ":memory:" { Connection::open_in_memory()? } else { Connection::open(path)? };
+        let conn = if path == ":memory:" { Connection::open_in_memory()? } else { open_file(path, patience())? };
         conn.execute_batch(&format!(
             "SET threads = {threads}; SET memory_limit = '{memory_mb}MB'; SET checkpoint_threshold = '256MB';"
         ))?;
@@ -235,7 +260,7 @@ impl Db {
                 std::fs::create_dir_all(dir).ok();
             }
         }
-        let conn = if path == ":memory:" { Connection::open_in_memory()? } else { Connection::open(path)? };
+        let conn = if path == ":memory:" { Connection::open_in_memory()? } else { open_file(path, patience())? };
         conn.execute_batch(&format!("SET threads = 1; SET memory_limit = '{memory_mb}MB';"))?;
         harden(&conn)?;
         Ok(Db { root: Mutex::new(conn), readers: Mutex::new(Vec::new()), gate: parking_lot::RwLock::new(()), path: path.to_string(), needs_rebuild: false })
@@ -286,7 +311,17 @@ impl Db {
 mod tests {
     use super::*;
 
-    /// The isolation the SQL page relies on, tried against the DuckDB that is linked in.
+    #[test]
+    fn waits_for_its_former_self_only() {
+        // what DuckDB says; the same process cannot hold its own file locked in a test
+        let locked = "IO Error: Could not set lock on file \"a.duckdb\": Lock is already held in current process";
+        let mut n = 0;
+        let mut third = |_: ()| { n += 1; if n < 3 { Err(locked) } else { Ok(n) } };
+        assert_eq!(while_locked(Duration::from_secs(20), || third(())), Ok(3));
+        assert_eq!(while_locked(Duration::ZERO, || Err::<(), _>(locked)), Err(locked));
+        assert_eq!(while_locked(Duration::from_secs(20), || Err::<(), _>("no such file")), Err("no such file"));
+    }
+
     #[test]
     fn external_access_is_closed() {
         let dir = std::env::temp_dir().join(format!("fs-harden-{}", std::process::id()));

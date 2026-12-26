@@ -305,7 +305,7 @@ impl Cluster {
         std::thread::sleep(Duration::from_millis(100));
         use std::os::unix::process::CommandExt;
         let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from(std::env::args_os().next().unwrap_or_default()));
-        let e = std::process::Command::new(exe).args(std::env::args_os().skip(1)).exec();
+        let e = std::process::Command::new(exe).args(std::env::args_os().skip(1)).env(crate::db::TAKES_OVER, "1").exec();
         tracing::error!("cluster: could not start over ({e}): stopping, so that the service manager can");
         std::process::exit(75);
     }
