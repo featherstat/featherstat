@@ -1,0 +1,75 @@
+# Featherstat with Docker Compose.
+#
+#   docker compose up -d --build        # builds the image from this checkout
+#   docker compose logs featherstat     # the first start prints how to create the first admin
+#
+# Then open http://localhost:7700, enter the setup token (FEATHERSTAT_SETUP_TOKEN
+# below, or the random one in the log) and create the first admin account.
+# Until an admin exists, a server that listens beyond this machine serves
+# nothing but that setup page.
+#
+# The published port is bound to 127.0.0.1 on purpose: put a reverse proxy
+# with HTTPS in front (deploy/Caddyfile) rather than publishing 7700 to the
+# internet.
+
+services:
+  featherstat:
+    build: .
+    image: featherstat:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7700:7700"
+    volumes:
+      # the database, its journal (featherstat.duckdb.journal/) and backups (backups/)
+      - featherstat-data:/data
+      # better: backups on another disk than the database
+      # - /mnt/backup/featherstat:/backups
+    environment:
+      # --- first run -------------------------------------------------------
+      # Asked for once, when the first admin is created from another machine.
+      # Unset = a random token, printed in the log while there are no accounts.
+      FEATHERSTAT_SETUP_TOKEN: ${FEATHERSTAT_SETUP_TOKEN:-}
+      # Where people open the dashboard; used for links in alert notifications.
+      FEATHERSTAT_PUBLIC_URL: ${FEATHERSTAT_PUBLIC_URL:-http://localhost:7700}
+
+      # --- data ------------------------------------------------------------
+      # Home timezone as minutes east of UTC (days start and visitor ids rotate
+      # at its midnight). A container's clock is UTC, so set it: 60 = CET, -300 = US Eastern.
+      FEATHERSTAT_TZ_OFFSET_MIN: ${FEATHERSTAT_TZ_OFFSET_MIN:-0}
+      # DuckDB limits. Keep the memory limit below the container's.
+      FEATHERSTAT_THREADS: "4"
+      FEATHERSTAT_MEMORY_MB: "1024"
+      # A consistent copy of the database every 6 hours, the last 7 kept.
+      FEATHERSTAT_BACKUP_EVERY: 6h
+      FEATHERSTAT_BACKUP_KEEP: "7"
+      # FEATHERSTAT_BACKUP_DIR: /backups
+
+      # --- who may send data -------------------------------------------------
+      # Bearer token for /api/ingest/* and the OTLP endpoints /v1/* (the browser
+      # beacon /e uses the key in the script tag). Usually left unset: every
+      # source made on the Projects page has its own key. A key is always needed.
+      FEATHERSTAT_INGEST_TOKEN: ${FEATHERSTAT_INGEST_TOKEN:-}
+
+      # --- behind a reverse proxy -------------------------------------------
+      # Whose X-Forwarded-For / X-Real-IP is believed. The default (loopback
+      # and private ranges) already covers a proxy on this host or in this
+      # Compose network. Never 0.0.0.0/0: visitors could then forge addresses.
+      # FEATHERSTAT_TRUSTED_PROXIES: 172.16.0.0/12
+
+      # --- alerts by email (Slack and webhooks need nothing) ------------------
+      # FEATHERSTAT_SMTP_URL: smtps://user:pass@smtp.example.com:465
+      # FEATHERSTAT_SMTP_FROM: Featherstat <alerts@example.com>
+      # FEATHERSTAT_HEARTBEAT_URL: https://heartbeat.example.com/ping/abc
+    healthcheck:
+      # the image has no curl: ask /api/health over a bash TCP socket
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/7700 && printf 'GET /api/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"ok\":true' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # SIGTERM flushes buffered rows and checkpoints; give it time on a large database
+    stop_grace_period: 30s
+    mem_limit: 2g
+
+volumes:
+  featherstat-data:

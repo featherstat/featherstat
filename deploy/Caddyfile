@@ -1,0 +1,54 @@
+# Caddy in front of Featherstat: HTTPS (certificates are obtained and renewed
+# automatically) and the visitor's address passed on.
+#
+#   stats.example.com  →  127.0.0.1:7700   (featherstat serve, bound to loopback)
+#
+# How the visitor's address reaches Featherstat
+# ---------------------------------------------
+# Featherstat derives the (cookieless, daily-rotating) visitor id and the audit
+# log's addresses from the client address. Behind a proxy that address comes
+# from headers, which Featherstat believes only when the TCP peer is in
+# FEATHERSTAT_TRUSTED_PROXIES (default: loopback and private ranges, so Caddy
+# on the same machine or the same Docker network needs no setting). From a
+# trusted peer it reads, in this order: CF-Connecting-IP, Fly-Client-IP,
+# X-Real-IP, then the right-most X-Forwarded-For hop that is not itself a
+# trusted proxy; and it takes the visitor's location from CF-IPCountry,
+# CF-Region, CF-IPCity, CF-IPLatitude, CF-IPLongitude.
+#
+# Caddy overwrites X-Forwarded-For with the address it saw (it keeps a client's
+# own value only for peers listed in its `trusted_proxies` option). The other
+# headers it would pass through from any visitor, so they are set or removed
+# below: nobody can then claim to be someone else, or somewhere else.
+
+stats.example.com {
+	reverse_proxy 127.0.0.1:7700 {
+		header_up X-Real-IP {remote_host}
+		header_up -CF-Connecting-IP
+		header_up -Fly-Client-IP
+		header_up -CF-IPCountry
+		header_up -CF-Region
+		header_up -CF-IPCity
+		header_up -CF-IPLatitude
+		header_up -CF-IPLongitude
+	}
+
+	# Featherstat compresses its own responses (gzip, brotli); no `encode` needed.
+	# The live view is a WebSocket (/api/live); reverse_proxy handles the upgrade.
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# Featherstat in Docker Compose next to Caddy: use the service name instead,
+#	reverse_proxy featherstat:7700 { ... }
+# (the Compose network is a private range, trusted by default).
+#
+# Behind Cloudflare (visitor → Cloudflare → Caddy → Featherstat): Cloudflare's
+# headers are then the truth, but only when the request really came from
+# Cloudflare. Restrict the site to Cloudflare's address ranges (firewall, or a
+# `remote_ip` matcher), delete the seven header_up lines above, and Featherstat
+# will use CF-Connecting-IP and the CF-IP* location headers.

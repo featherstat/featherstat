@@ -1,0 +1,17 @@
+{
+  "name": "featherstat-tracker",
+  "license": "Apache-2.0",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Featherstat browser tracker: cookieless, dependency-free.",
+  "type": "module",
+  "types": "featherstat.d.ts",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/tracker.test.mjs",
+    "test:browser": "node test/browser.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

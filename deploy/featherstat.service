@@ -1,0 +1,64 @@
+# systemd unit for Featherstat.
+#
+# Layout this unit expects (what tools/package.sh produces, unpacked):
+#   /opt/featherstat/featherstat            the server (dashboard and tracker inside)
+#   /opt/featherstat/lib/libduckdb.so       the DuckDB library it links to
+#   /etc/featherstat/featherstat.env        settings (deploy/featherstat.env.example)
+#   /var/lib/featherstat/                   the database, its journal and backups (created by systemd)
+#
+# Install:
+#   sudo useradd --system --home-dir /var/lib/featherstat --shell /usr/sbin/nologin featherstat
+#   sudo install -d /etc/featherstat && sudo install -m 640 -g featherstat deploy/featherstat.env.example /etc/featherstat/featherstat.env
+#   sudo cp deploy/featherstat.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now featherstat
+#   journalctl -u featherstat -n 20        # the first start prints how to create the first admin
+#
+# The first admin, either way:
+#   - open the dashboard through your reverse proxy and enter the setup token
+#     (FEATHERSTAT_SETUP_TOKEN, or the random one in the log), or
+#   - before the first start (the server must not be running; the database
+#     has one writer):
+#       sudo -u featherstat /opt/featherstat/featherstat --db /var/lib/featherstat/featherstat.duckdb user add --email you@example.com --role admin
+
+[Unit]
+Description=Featherstat analytics and observability server
+Documentation=https://featherstat.com
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=featherstat
+Group=featherstat
+EnvironmentFile=-/etc/featherstat/featherstat.env
+Environment=FEATHERSTAT_DB=/var/lib/featherstat/featherstat.duckdb
+ExecStart=/opt/featherstat/featherstat serve
+WorkingDirectory=/var/lib/featherstat
+StateDirectory=featherstat
+StateDirectoryMode=0750
+
+# SIGTERM flushes buffered rows and checkpoints the database. A kill -9 loses
+# nothing that was acknowledged either (the journal is replayed at start).
+KillSignal=SIGTERM
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65536
+
+# Hardening: the server needs its state directory, the network, and nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+# If FEATHERSTAT_BACKUP_DIR is outside /var/lib/featherstat, allow it:
+# ReadWritePaths=/mnt/backup/featherstat
+
+[Install]
+WantedBy=multi-user.target

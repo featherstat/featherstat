@@ -1,0 +1,12 @@
+# Only what the image is built from. Everything else (data/ with multi-GB
+# databases, target/, node_modules, docs, tools) stays out of the build context.
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src
+!tracker/dist
+!web
+web/node_modules
+web/dist
+**/.DS_Store

@@ -1,0 +1,203 @@
+/* Command palette. (The `.palette` classes in app.css belong to the dashboard's widget picker.) */
+.cmdk-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+  background: var(--scrim);
+  animation: fade 0.1s ease-out;
+}
+.cmdk {
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  max-width: 100%;
+  max-height: min(560px, 76vh);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--overlay);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.cmdk__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.cmdk__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  outline: none;
+}
+.cmdk__input::placeholder {
+  color: var(--ink-4);
+}
+.cmdk kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink-3);
+  font: var(--fs-xs) var(--font-mono);
+  text-align: center;
+}
+.cmdk__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.cmdk__group {
+  padding: 8px 10px 3px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cmdk__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.cmdk__item.is-active {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+.cmdk__item .icon {
+  flex: none;
+  color: var(--ink-3);
+}
+.cmdk__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+}
+.cmdk__label {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+.cmdk__hint {
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmdk__kind {
+  flex: none;
+  color: var(--ink-4);
+  font-size: var(--fs-xs);
+}
+.cmdk__item--ask {
+  align-items: flex-start;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.cmdk__item--ask .icon {
+  margin-top: 2px;
+  color: var(--accent-strong);
+}
+.cmdk__item--ask .cmdk__label {
+  font-weight: 500;
+  line-height: 1.4;
+}
+.cmdk__item--ask .cmdk__hint {
+  flex-basis: 100%;
+  color: var(--warn-ink);
+}
+.cmdk__item--ask .cmdk__kind {
+  margin-top: 2px;
+  color: var(--accent-strong);
+}
+.cmdk__empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.cmdk__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.cmdk__foot kbd {
+  margin-right: 3px;
+}
+.cmdk__try {
+  margin-left: auto;
+  color: var(--ink-4);
+}
+
+/* The button in the top bar. */
+.cmdk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ctl-h);
+  padding: 0 8px 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cmdk-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.cmdk-btn kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink-4);
+  font: var(--fs-xs) var(--font-mono);
+}
+@media (max-width: 1320px) {
+  .cmdk-btn__text,
+  .cmdk-btn kbd {
+    display: none;
+  }
+  .cmdk-btn {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 900px) {
+  .cmdk-scrim {
+    padding-top: 8vh;
+  }
+  .cmdk__try {
+    display: none;
+  }
+}

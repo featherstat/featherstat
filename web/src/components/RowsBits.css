@@ -1,0 +1,79 @@
+.evchip {
+  display: inline-block;
+  max-width: 100%;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--ink);
+  font: 500 var(--fs-xs) / 18px var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.evchip--pageview {
+  background: var(--surface-3);
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.evchip--engage {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink-3);
+}
+
+/* Connection state: connecting / live / reconnecting. */
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.conn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  flex: none;
+}
+.conn--open i {
+  background: var(--good);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 60%, transparent);
+  animation: conn-beat 2s ease-out infinite;
+}
+.conn--connecting i {
+  background: var(--warn);
+  animation: conn-blink 0.9s ease-in-out infinite;
+}
+.conn--closed {
+  color: var(--crit-ink);
+}
+.conn--closed i {
+  border-radius: 1px;
+  background: var(--crit);
+}
+.conn--paused i {
+  background: var(--ink-3);
+}
+@keyframes conn-beat {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px transparent; }
+}
+@keyframes conn-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conn i {
+    animation: none;
+  }
+}

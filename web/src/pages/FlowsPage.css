@@ -1,0 +1,119 @@
+/* Flows page and the SankeyFlow diagram. Prefixes: fl- (page), sk- (diagram). */
+
+.fl-diagram {
+  padding-top: 6px;
+}
+.fl-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 0 12px 10px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.fl-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fl-key code {
+  font: var(--fs-xs) var(--font-mono);
+  color: var(--ink-2);
+}
+.fl-key__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--series-1);
+}
+.fl-key__swatch--muted {
+  background: var(--ink-4);
+  opacity: 0.7;
+}
+.fl-table .dtable {
+  height: auto;
+  max-height: 460px;
+}
+.fl-table td:has(.sharebar) {
+  font-family: var(--font-mono);
+}
+.fl-muted {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+/* ---- diagram */
+.sk {
+  width: 100%;
+  min-width: 0;
+}
+.sk svg {
+  display: block;
+  overflow: visible;
+}
+.sk__col {
+  fill: var(--ink-3);
+  font: 600 10px var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sk__link {
+  fill-opacity: 0.24;
+  transition: fill-opacity 0.12s;
+}
+.sk__link--muted {
+  fill-opacity: 0.11;
+}
+.sk__link.is-on {
+  fill-opacity: 0.62;
+}
+.sk__link--muted.is-on {
+  fill-opacity: 0.4;
+}
+.sk__link.is-off {
+  fill-opacity: 0.06;
+}
+.sk__node {
+  outline: none;
+  transition: opacity 0.12s;
+}
+.sk__node.is-click {
+  cursor: pointer;
+}
+.sk__node.is-off {
+  opacity: 0.32;
+}
+.sk__hit {
+  fill: transparent;
+}
+.sk__node--muted .sk__bar {
+  fill-opacity: 0.6;
+}
+.sk__label {
+  fill: var(--ink);
+  font: 500 11px var(--font-mono);
+  /* A halo in the panel colour keeps labels legible where they cross a ribbon. */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.sk__count {
+  fill: var(--ink-2);
+  font-weight: 400;
+}
+.sk__node--muted .sk__label,
+.sk__node--muted .sk__count {
+  fill: var(--ink-3);
+  font-style: italic;
+  font-weight: 400;
+}
+.sk__node.is-click:hover .sk__label,
+.sk__node:focus-visible .sk__label {
+  fill: var(--accent-strong);
+}
+.sk__node:focus-visible .sk__bar {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}

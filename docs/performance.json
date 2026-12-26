@@ -1,0 +1,764 @@
+{
+  "date": "2026-12-26",
+  "machine": {
+    "name": "Apple M3 Pro laptop",
+    "cores": 11,
+    "memory": "18 GB",
+    "load": "about 14, from other work running at the same time"
+  },
+  "database": {
+    "days": 30,
+    "eventsPerDay": 1000000,
+    "events": 24222866,
+    "requests": 36702284,
+    "logs": 5081758,
+    "metrics": 9143460,
+    "sessions": 3529002,
+    "fileSize": "3.1 GB"
+  },
+  "conditions": "No new data was arriving while the main run was measured.",
+  "durability": {
+    "kills": 6,
+    "cleanRestarts": 1,
+    "acknowledged": 79460,
+    "lost": 0,
+    "duplicated": 0,
+    "restartSeconds": [
+      0.4,
+      0.8
+    ],
+    "command": "tools/crashtest.py --rounds 6"
+  },
+  "tests": [
+    {
+      "name": "unit tests",
+      "count": 131,
+      "command": "cargo test"
+    },
+    {
+      "name": "project checks",
+      "count": 261,
+      "command": "tools/projecttest.py --port 7771 --dir /tmp/fs-projecttest"
+    },
+    {
+      "name": "access checks",
+      "count": 949,
+      "command": "tools/authtest.py"
+    }
+  ],
+  "ingest": {
+    "note": "From an earlier run, not measured again on 2026-12-26. Same laptop, load average 3 to 25.",
+    "command": "tools/loadtest.py --start --rates 5000,10000,20000,40000 --step 30 --procs 5 --no-stop",
+    "rates": [
+      {
+        "eventsPerSecond": 5000,
+        "ackP50": 3.6,
+        "ackP99": 8,
+        "result": "keeps up"
+      },
+      {
+        "eventsPerSecond": 10000,
+        "ackP50": 4.2,
+        "ackP99": 11.9,
+        "result": "keeps up"
+      },
+      {
+        "eventsPerSecond": 20000,
+        "ackP50": 4.9,
+        "ackP99": 31.4,
+        "result": "keeps up; 98% accepted in the busiest run"
+      },
+      {
+        "eventsPerSecond": 40000,
+        "ackP50": 6.1,
+        "ackP99": 57.1,
+        "result": "falls behind"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "dashboard",
+      "label": "Dashboard questions",
+      "all": {
+        "n": 945,
+        "under10": 96.9,
+        "p50": 1.03,
+        "p95": 7.41,
+        "p99": 14.94,
+        "max": 233.86
+      },
+      "cold": {
+        "n": 315,
+        "under10": 92.1,
+        "p50": 3.64,
+        "p95": 12.02,
+        "p99": 16.27,
+        "max": 233.86
+      },
+      "live": {
+        "n": 630,
+        "under10": 99.4,
+        "p50": 0.15,
+        "p95": 5.3,
+        "p99": 7.91,
+        "max": 15.64
+      },
+      "roundTrip": {
+        "n": 945,
+        "under10": 96.2,
+        "p50": 1.73,
+        "p95": 8.84,
+        "p99": 15.49,
+        "max": 234.26
+      }
+    },
+    {
+      "id": "adhoc",
+      "label": "Ad-hoc questions (no prepared table)",
+      "all": {
+        "n": 189,
+        "under10": 89.9,
+        "p50": 1.66,
+        "p95": 29.88,
+        "p99": 115.54,
+        "max": 268.43
+      },
+      "cold": {
+        "n": 63,
+        "under10": 73,
+        "p50": 4.25,
+        "p95": 74.02,
+        "p99": 129.06,
+        "max": 268.43
+      },
+      "live": {
+        "n": 126,
+        "under10": 98.4,
+        "p50": 0.12,
+        "p95": 6.4,
+        "p99": 10.52,
+        "max": 11.44
+      },
+      "roundTrip": {
+        "n": 189,
+        "under10": 88.9,
+        "p50": 2.05,
+        "p95": 30.39,
+        "p99": 116.21,
+        "max": 269
+      }
+    },
+    {
+      "id": "board",
+      "label": "Built-in dashboards, all widgets at once",
+      "all": {
+        "n": 960,
+        "under10": 89.8,
+        "p50": 0.3,
+        "p95": 15.03,
+        "p99": 25.89,
+        "max": 30.71
+      },
+      "cold": {
+        "n": 320,
+        "under10": 69.4,
+        "p50": 7.24,
+        "p95": 23.23,
+        "p99": 29.3,
+        "max": 30.71
+      },
+      "live": {
+        "n": 640,
+        "under10": 100,
+        "p50": 0.15,
+        "p95": 2.67,
+        "p99": 4.64,
+        "max": 5.44
+      },
+      "roundTrip": {
+        "n": 960,
+        "under10": 68,
+        "p50": 4.59,
+        "p95": 31.52,
+        "p99": 39.84,
+        "max": 39.84
+      }
+    },
+    {
+      "id": "all",
+      "label": "Everything",
+      "all": {
+        "n": 2094,
+        "under10": 93,
+        "p50": 0.7,
+        "p95": 12.02,
+        "p99": 26.08,
+        "max": 268.43
+      },
+      "cold": {
+        "n": 698,
+        "under10": 79.9,
+        "p50": 5.01,
+        "p95": 21.55,
+        "p99": 62.73,
+        "max": 268.43
+      },
+      "live": {
+        "n": 1396,
+        "under10": 99.6,
+        "p50": 0.15,
+        "p95": 4.64,
+        "p99": 7.21,
+        "max": 15.64
+      },
+      "roundTrip": {
+        "n": 2094,
+        "under10": 82.6,
+        "p50": 3.16,
+        "p95": 29.41,
+        "p99": 39.84,
+        "max": 269
+      }
+    }
+  ],
+  "ranges": [
+    {
+      "range": "15m",
+      "cold": {
+        "n": 54,
+        "under10": 98.1,
+        "p50": 2.72,
+        "p95": 6.6,
+        "p99": 8.47,
+        "max": 12.37
+      },
+      "live": {
+        "n": 108,
+        "under10": 98.1,
+        "p50": 3.47,
+        "p95": 7.69,
+        "p99": 11.79,
+        "max": 15.64
+      }
+    },
+    {
+      "range": "1h",
+      "cold": {
+        "n": 134,
+        "under10": 89.6,
+        "p50": 4.15,
+        "p95": 12.09,
+        "p99": 15.64,
+        "max": 15.67
+      },
+      "live": {
+        "n": 268,
+        "under10": 99.3,
+        "p50": 0.15,
+        "p95": 4.26,
+        "p99": 8.14,
+        "max": 11.44
+      }
+    },
+    {
+      "range": "4h",
+      "cold": {
+        "n": 54,
+        "under10": 96.3,
+        "p50": 2.83,
+        "p95": 6.73,
+        "p99": 11.32,
+        "max": 12.06
+      },
+      "live": {
+        "n": 108,
+        "under10": 100,
+        "p50": 0.12,
+        "p95": 3.47,
+        "p99": 5.01,
+        "max": 5.45
+      }
+    },
+    {
+      "range": "24h",
+      "cold": {
+        "n": 134,
+        "under10": 78.4,
+        "p50": 5.39,
+        "p95": 17.13,
+        "p99": 26.08,
+        "max": 35.48
+      },
+      "live": {
+        "n": 268,
+        "under10": 99.6,
+        "p50": 0.15,
+        "p95": 2.71,
+        "p99": 4.64,
+        "max": 10.02
+      }
+    },
+    {
+      "range": "2d",
+      "cold": {
+        "n": 54,
+        "under10": 87,
+        "p50": 4.07,
+        "p95": 12.95,
+        "p99": 23.84,
+        "max": 64.91
+      },
+      "live": {
+        "n": 108,
+        "under10": 100,
+        "p50": 0.12,
+        "p95": 0.4,
+        "p99": 0.48,
+        "max": 1.37
+      }
+    },
+    {
+      "range": "7d",
+      "cold": {
+        "n": 134,
+        "under10": 59,
+        "p50": 7.92,
+        "p95": 29.14,
+        "p99": 62.73,
+        "max": 74.02
+      },
+      "live": {
+        "n": 268,
+        "under10": 100,
+        "p50": 0.13,
+        "p95": 2.59,
+        "p99": 4.27,
+        "max": 5.61
+      }
+    },
+    {
+      "range": "30d",
+      "cold": {
+        "n": 134,
+        "under10": 76.1,
+        "p50": 6.3,
+        "p95": 26.34,
+        "p99": 233.86,
+        "max": 268.43
+      },
+      "live": {
+        "n": 268,
+        "under10": 99.6,
+        "p50": 0.13,
+        "p95": 4.24,
+        "p99": 5.84,
+        "max": 10.84
+      }
+    }
+  ],
+  "histogram": [
+    {
+      "from": 0,
+      "to": 0.1,
+      "cold": 5,
+      "live": 504
+    },
+    {
+      "from": 0.1,
+      "to": 0.2,
+      "cold": 3,
+      "live": 341
+    },
+    {
+      "from": 0.2,
+      "to": 0.5,
+      "cold": 3,
+      "live": 171
+    },
+    {
+      "from": 0.5,
+      "to": 1,
+      "cold": 7,
+      "live": 42
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "cold": 85,
+      "live": 107
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "cold": 245,
+      "live": 171
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "cold": 210,
+      "live": 54
+    },
+    {
+      "from": 10,
+      "to": 20,
+      "cold": 100,
+      "live": 6
+    },
+    {
+      "from": 20,
+      "to": 50,
+      "cold": 31,
+      "live": 0
+    },
+    {
+      "from": 50,
+      "to": 100,
+      "cold": 5,
+      "live": 0
+    },
+    {
+      "from": 100,
+      "to": 200,
+      "cold": 2,
+      "live": 0
+    },
+    {
+      "from": 200,
+      "to": 500,
+      "cold": 2,
+      "live": 0
+    }
+  ],
+  "slowest": [
+    {
+      "ms": 268.43,
+      "question": "visitors by city + browser",
+      "range": "30d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 233.86,
+      "question": "visitors from the US on desktop",
+      "range": "30d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 129.06,
+      "question": "log search: timeout",
+      "range": "30d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 115.54,
+      "question": "median scroll depth by path",
+      "range": "30d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 74.02,
+      "question": "visitors by city + browser",
+      "range": "7d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 64.91,
+      "question": "visitors by city + browser",
+      "range": "2d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 63.62,
+      "question": "p99 of slow search requests by host",
+      "range": "30d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 62.73,
+      "question": "visitors from the US on desktop",
+      "range": "7d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 56.04,
+      "question": "median scroll depth by path",
+      "range": "7d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 40.48,
+      "question": "log search: timeout",
+      "range": "7d",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 35.48,
+      "question": "visitors by city + browser",
+      "range": "24h",
+      "first": true,
+      "from": "raw"
+    },
+    {
+      "ms": 30.71,
+      "question": "product / Engagement by page",
+      "range": "7d",
+      "first": true,
+      "from": "rollup:path/1d"
+    }
+  ],
+  "over10": 146,
+  "errors": 0,
+  "traffic": {
+    "without": [
+      {
+        "all": {
+          "n": 1260,
+          "under10": 98.9,
+          "p50": 0.48,
+          "p95": 5.5,
+          "p99": 10.32,
+          "max": 184.42
+        },
+        "cold": {
+          "n": 315,
+          "under10": 97.5,
+          "p50": 2.23,
+          "p95": 7.4,
+          "p99": 12.56,
+          "max": 184.42
+        },
+        "live": {
+          "n": 945,
+          "under10": 99.4,
+          "p50": 0.12,
+          "p95": 4.94,
+          "p99": 8.22,
+          "max": 30.84
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 98,
+          "p50": 0.17,
+          "p95": 6.45,
+          "p99": 15.68,
+          "max": 169.72
+        },
+        "cold": {
+          "n": 315,
+          "under10": 93,
+          "p50": 3.59,
+          "p95": 13.2,
+          "p99": 24.31,
+          "max": 169.72
+        },
+        "live": {
+          "n": 945,
+          "under10": 99.7,
+          "p50": 0.08,
+          "p95": 3.19,
+          "p99": 5.73,
+          "max": 23.67
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 87.7,
+          "p50": 2.62,
+          "p95": 13.97,
+          "p99": 33.55,
+          "max": 495.92
+        },
+        "cold": {
+          "n": 315,
+          "under10": 68.3,
+          "p50": 6.76,
+          "p95": 23.37,
+          "p99": 49.22,
+          "max": 495.92
+        },
+        "live": {
+          "n": 945,
+          "under10": 94.2,
+          "p50": 0.48,
+          "p95": 10.48,
+          "p99": 28.44,
+          "max": 142.85
+        }
+      }
+    ],
+    "with": [
+      {
+        "all": {
+          "n": 1260,
+          "under10": 97.9,
+          "p50": 2.25,
+          "p95": 7.55,
+          "p99": 13.39,
+          "max": 115.39
+        },
+        "cold": {
+          "n": 315,
+          "under10": 96.2,
+          "p50": 2.68,
+          "p95": 8.95,
+          "p99": 16.36,
+          "max": 115.39
+        },
+        "live": {
+          "n": 945,
+          "under10": 98.5,
+          "p50": 2.08,
+          "p95": 7.03,
+          "p99": 11.45,
+          "max": 54.97
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 97.6,
+          "p50": 2.19,
+          "p95": 6.79,
+          "p99": 14.18,
+          "max": 92.6
+        },
+        "cold": {
+          "n": 315,
+          "under10": 95.2,
+          "p50": 3.09,
+          "p95": 8.76,
+          "p99": 18.27,
+          "max": 92.6
+        },
+        "live": {
+          "n": 945,
+          "under10": 98.4,
+          "p50": 1.89,
+          "p95": 6.32,
+          "p99": 12.59,
+          "max": 20.93
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 87.5,
+          "p50": 3.18,
+          "p95": 14.64,
+          "p99": 34.76,
+          "max": 336.33
+        },
+        "cold": {
+          "n": 315,
+          "under10": 78.4,
+          "p50": 5.9,
+          "p95": 21.35,
+          "p99": 48.74,
+          "max": 336.33
+        },
+        "live": {
+          "n": 945,
+          "under10": 90.6,
+          "p50": 2.46,
+          "p95": 13.53,
+          "p99": 30.08,
+          "max": 45.47
+        }
+      }
+    ],
+    "heavy": [
+      {
+        "all": {
+          "n": 1260,
+          "under10": 97.8,
+          "p50": 1.82,
+          "p95": 5.48,
+          "p99": 12.05,
+          "max": 93.13
+        },
+        "cold": {
+          "n": 315,
+          "under10": 97.1,
+          "p50": 2.06,
+          "p95": 5.92,
+          "p99": 17.34,
+          "max": 93.13
+        },
+        "live": {
+          "n": 945,
+          "under10": 98,
+          "p50": 1.74,
+          "p95": 5.21,
+          "p99": 12.04,
+          "max": 16.11
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 92.2,
+          "p50": 2.49,
+          "p95": 13.39,
+          "p99": 24.63,
+          "max": 142.46
+        },
+        "cold": {
+          "n": 315,
+          "under10": 96.5,
+          "p50": 2.31,
+          "p95": 7.08,
+          "p99": 17.18,
+          "max": 142.46
+        },
+        "live": {
+          "n": 945,
+          "under10": 90.8,
+          "p50": 2.53,
+          "p95": 14.18,
+          "p99": 28.6,
+          "max": 92.25
+        }
+      },
+      {
+        "all": {
+          "n": 1260,
+          "under10": 97.6,
+          "p50": 2.03,
+          "p95": 5.71,
+          "p99": 14.89,
+          "max": 93.11
+        },
+        "cold": {
+          "n": 315,
+          "under10": 97.1,
+          "p50": 2.34,
+          "p95": 5.8,
+          "p99": 16.26,
+          "max": 93.11
+        },
+        "live": {
+          "n": 945,
+          "under10": 97.8,
+          "p50": 1.94,
+          "p95": 5.58,
+          "p99": 13.95,
+          "max": 21.13
+        }
+      }
+    ]
+  }
+}

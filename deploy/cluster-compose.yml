@@ -1,0 +1,40 @@
+# Three Featherstat servers on one machine, to see one take over from another.
+# For real use put each on a machine of its own: docs/CLUSTER.md.
+#
+#   docker compose -f deploy/cluster-compose.yml up -d --build
+#
+# Open http://localhost:7701, 7702 or 7703: all three show the same. The setup
+# token for the first admin is "try-the-cluster".
+
+x-node: &node
+  build: ..
+  image: featherstat:local
+  restart: unless-stopped
+  stop_grace_period: 30s
+
+x-env: &env
+  FEATHERSTAT_CLUSTER_PEERS: one:7710,two:7710,three:7710
+  FEATHERSTAT_CLUSTER_SECRET: ${FEATHERSTAT_CLUSTER_SECRET:-only-for-trying-it-out}
+  FEATHERSTAT_SETUP_TOKEN: try-the-cluster
+  FEATHERSTAT_TZ_OFFSET_MIN: "0"
+  FEATHERSTAT_THREADS: "2"
+  FEATHERSTAT_MEMORY_MB: "512"
+
+services:
+  one:
+    <<: *node
+    environment: { <<: *env, FEATHERSTAT_CLUSTER_ADDR: "one:7710" }
+    ports: ["127.0.0.1:7701:7700"]
+    volumes: ["one:/data"]
+  two:
+    <<: *node
+    environment: { <<: *env, FEATHERSTAT_CLUSTER_ADDR: "two:7710" }
+    ports: ["127.0.0.1:7702:7700"]
+    volumes: ["two:/data"]
+  three:
+    <<: *node
+    environment: { <<: *env, FEATHERSTAT_CLUSTER_ADDR: "three:7710" }
+    ports: ["127.0.0.1:7703:7700"]
+    volumes: ["three:/data"]
+
+volumes: { one: {}, two: {}, three: {} }

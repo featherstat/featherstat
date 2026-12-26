@@ -1,0 +1,50 @@
+[package]
+name = "featherstat"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Cookieless analytics and light observability in one self-hosted server"
+
+[features]
+# Put the built dashboard (web/dist at compile time) inside the binary; see src/webui.rs.
+embed-ui = ["dep:rust-embed"]
+
+[dependencies]
+ahash = "0.8.17"
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+arrow = { version = "60", default-features = false }
+axum = { version = "0.8.9", features = ["ws", "macros"] }
+bytes = "1.12.2"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+duckdb = { version = "1.20001.0", features = ["appender-arrow"] }
+flate2 = "1.1.11"
+futures-util = "0.3.34"
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier"] }
+libc = "0.2.192"
+openraft = { version = "0.10.2", default-features = false, features = ["tokio-rt", "serde", "type-alias"] }
+parking_lot = "0.13.0"
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+prost = "0.14.6"
+rand = "0.10.5"
+rust-embed = { version = "8.14.0", optional = true, features = ["debug-embed"] }
+regex = "1.13"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "gzip", "stream"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_bytes = "0.11"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.3"
+sysinfo = "0.40.5"
+tokio = { version = "1.55.0", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip", "compression-br", "cors", "fs"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
+
+[profile.quick]
+# for trying things out: nearly the speed of release, built again in seconds
+inherits = "release"
+lto = false
+codegen-units = 64
+incremental = true
+strip = false

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Featherstat tracker — manual test</title>
+<!--
+  Serve this folder over HTTP (sendBeacon needs an http origin), e.g.
+    npx http-server tracker -p 8099      or      python3 -m http.server 8099 -d tracker
+  then open http://localhost:8099/test.html?api=http://localhost:7700
+  Without ?api the beacons go to this page's own origin and fail quietly; the
+  log below still shows every body, because sendBeacon and fetch are wrapped.
+  Add &src=dist to test the minified build, &hash=1 for hash navigation,
+  &auto=0 to switch automatic pageviews off.
+-->
+<style>
+  :root { color-scheme: light dark; --line: #8884; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; max-width: 980px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  p.note { margin: 0 0 8px; opacity: .75; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, a.btn { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; cursor: pointer; text-decoration: none; }
+  #log { font: 12px/1.45 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 6px; padding: 8px; height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  #log b { color: #0a7; }
+  .shift { height: 0; transition: none; background: #f804; }
+  .tall { height: 1600px; border-left: 4px dashed var(--line); margin-top: 16px; padding-left: 12px; }
+  code { font: 13px ui-monospace, monospace; }
+</style>
+
+<!-- 1. The stub: calls made before t.js loads are queued and replayed. -->
+<script>
+  window.featherstat = window.featherstat || function () { (featherstat.q = featherstat.q || []).push(arguments); };
+  featherstat('identify', 'u-test-ab12');
+  featherstat('track', 'queued_before_load', { when: 'pre-load' });
+</script>
+
+<!-- 2. Wrap the transports so every beacon is shown on the page. -->
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    window.__api = q.get('api');
+    window.__lines = [];
+    function show(via, url, body) {
+      var o; try { o = JSON.parse(body); } catch (e) { o = body; }
+      window.__lines.push({ via: via, url: url, body: o });
+      var el = document.getElementById('log');
+      if (el) render();
+    }
+    window.render = function () {
+      var el = document.getElementById('log');
+      el.innerHTML = window.__lines.map(function (l, i) {
+        return (i + 1) + '. <b>' + l.body.n + '</b> via ' + l.via + ' → ' + l.url + '\n   ' +
+          JSON.stringify(l.body).replace(/</g, '&lt;');
+      }).join('\n');
+      el.scrollTop = el.scrollHeight;
+    };
+    var sb = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+    if (q.get('nobeacon')) navigator.sendBeacon = undefined;
+    else if (sb) navigator.sendBeacon = function (url, body) { show('sendBeacon', url, body); return sb(url, body); };
+    var f = window.fetch.bind(window);
+    window.fetch = function (url, init) {
+      if (init && init.keepalive) show('fetch keepalive', url, init.body);
+      return f(url, init);
+    };
+    // 3. The tracker itself, with options from the query string.
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = q.get('src') === 'dist' ? 'dist/t.js' : 'src/featherstat.js';
+    s.setAttribute('data-site', 'tracker-test');
+    if (window.__api) s.setAttribute('data-api', window.__api);
+    if (q.get('hash')) s.setAttribute('data-hash', 'true');
+    if (q.get('auto') === '0') s.setAttribute('data-auto', 'false');
+    s.setAttribute('data-exclude', '/admin/*,/internal/*');
+    document.head.appendChild(s);
+  })();
+</script>
+</head>
+<body>
+<h1>Featherstat tracker — manual test</h1>
+<p class="note">Every beacon body appears in the log. Expected on load: <code>pageview</code> (with <code>uid</code>), then <code>queued_before_load</code>.</p>
+<div id="log"></div>
+
+<h2>Navigation (SPA)</h2>
+<div class="row">
+  <button onclick="history.pushState(null,'','/test.html/search' + location.search)">pushState /search → pageview</button>
+  <button onclick="history.pushState(null,'',location.href)">pushState same URL → nothing</button>
+  <button onclick="var u=new URL(location.href);u.searchParams.set('bounds',Math.random().toFixed(3));history.replaceState(null,'',u)">replaceState ?bounds (same path) → nothing</button>
+  <button onclick="history.replaceState(null,'','/test.html/login' + location.search)">replaceState new path → pageview</button>
+  <button onclick="history.back()">history.back() → pageview</button>
+  <button onclick="location.hash='#/tab-' + Date.now()%100">change hash (pageview only with &amp;hash=1)</button>
+  <button onclick="history.pushState(null,'','/admin/users' + location.search)">go to /admin/users (excluded → silent)</button>
+</div>
+
+<h2>API</h2>
+<div class="row">
+  <button onclick="featherstat.track('product_view',{product_id:'p-1042',category:'shoes',source:'search'},79.5)">track(name, props, value)</button>
+  <button onclick="featherstat('track','save',{product_id:'p-1042'})">featherstat('track', …) call form</button>
+  <button onclick="featherstat.page('/virtual/wizard-step-2')">page('/virtual/…')</button>
+  <button onclick="featherstat.identify('u-other-99')">identify('u-other-99')</button>
+  <button onclick="featherstat.identify(null)">identify(null)</button>
+  <button onclick="window.featherstatDisabled = !window.featherstatDisabled; this.textContent='featherstatDisabled = ' + window.featherstatDisabled">toggle featherstatDisabled</button>
+</div>
+
+<h2>Clicks</h2>
+<div class="row">
+  <button data-fs-event="cta_click" data-fs-prop-where="hero" data-fs-prop-plan="pro"><span>data-fs-event (click the inner span)</span></button>
+  <a class="btn" href="https://example.com/some/page?token=secret#frag" target="_blank" rel="noopener">outbound link (query dropped)</a>
+  <a class="btn" href="/files/brochure.pdf?sig=secret" onclick="event.preventDefault()">download .pdf (default prevented)</a>
+  <a class="btn" href="test.html" download onclick="event.preventDefault()">download attribute</a>
+  <a class="btn" href="test.html" onclick="event.preventDefault()">internal link → nothing</a>
+  <a class="btn" href="mailto:hello@example.com" onclick="event.preventDefault()">mailto → nothing</a>
+</div>
+
+<h2>Errors (capped at 5 per page)</h2>
+<div class="row">
+  <button onclick="setTimeout(function(){ throw new Error('test error ' + Date.now()); })">throw an uncaught error</button>
+  <button onclick="Promise.reject(new Error('rejected ' + Date.now()))">unhandled rejection</button>
+  <button onclick="for(var i=0;i<8;i++)setTimeout(function(){ nope(); })">8 errors → 5 sent</button>
+</div>
+
+<h2>Engagement and web vitals</h2>
+<p class="note">Switch tabs (or minimise) to trigger <code>engage</code> with <code>d</code> = visible ms and <code>sc</code> = scroll %, and — once per pageview — <code>web_vital</code> LCP / CLS / INP. Time in a hidden tab is not counted. Come back, wait, hide again: a second <code>engage</code> with only the new time.</p>
+<div class="row">
+  <button onclick="var s=document.querySelector('.shift');s.style.height=(s.offsetHeight?0:120)+'px'">layout shift now (has recent input → ignored)</button>
+  <button onclick="setTimeout(function(){var s=document.querySelector('.shift');s.style.height=(s.offsetHeight?0:120)+'px'},700)">layout shift in 700 ms (counts toward CLS)</button>
+  <button onclick="var t=performance.now();while(performance.now()-t<250);">slow interaction, 250 ms (INP)</button>
+</div>
+<div class="shift"></div>
+<div class="tall">Scroll down this block, then hide the tab: <code>sc</code> grows.</div>
+<script>render();</script>
+</body>
+</html>

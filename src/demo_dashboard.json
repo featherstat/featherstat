@@ -1,0 +1,578 @@
+{
+  "id": "demo",
+  "title": "Demo: example SaaS",
+  "description": "Built on the event names, routes and metrics of the demo data (`featherstat seed`, tools/simulate.mjs): sign-ups, projects, reports, upgrades. Nothing here works for your own site as it is. Copy the patterns for your own events, then delete it.",
+  "tags": [
+    "demo"
+  ],
+  "time": {
+    "range": "7d"
+  },
+  "refresh_ms": 30000,
+  "variables": [
+    {
+      "name": "site",
+      "dataset": "events",
+      "field": "site",
+      "value": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "id": "v1",
+      "type": "value",
+      "title": "Sign-ups",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:signup",
+            "label": "Sign-ups"
+          }
+        ],
+        "filter": "site:$site",
+        "compare": "previous"
+      },
+      "display": {
+        "unit": "short",
+        "sparkline": true
+      }
+    },
+    {
+      "id": "v2",
+      "type": "value",
+      "title": "Projects created",
+      "layout": {
+        "x": 2,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:project_created",
+            "label": "Projects created"
+          }
+        ],
+        "filter": "site:$site",
+        "compare": "previous"
+      },
+      "display": {
+        "unit": "short",
+        "sparkline": true
+      }
+    },
+    {
+      "id": "v3",
+      "type": "value",
+      "title": "Reports viewed",
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:report_viewed",
+            "label": "Reports viewed"
+          }
+        ],
+        "filter": "site:$site",
+        "compare": "previous"
+      },
+      "display": {
+        "unit": "short",
+        "sparkline": true
+      }
+    },
+    {
+      "id": "v4",
+      "type": "value",
+      "title": "Upgrades",
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:upgrade",
+            "label": "Upgrades"
+          }
+        ],
+        "filter": "site:$site",
+        "compare": "previous"
+      },
+      "display": {
+        "unit": "short",
+        "sparkline": true
+      }
+    },
+    {
+      "id": "v5",
+      "type": "value",
+      "title": "New monthly revenue",
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "sum",
+            "field": "value",
+            "filter": "name:upgrade",
+            "label": "New monthly revenue"
+          }
+        ],
+        "filter": "site:$site",
+        "compare": "previous"
+      },
+      "display": {
+        "decimals": 0,
+        "sparkline": true
+      }
+    },
+    {
+      "id": "v6",
+      "type": "value",
+      "title": "Sign-up rate",
+      "layout": {
+        "x": 10,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "query": {
+        "shape": "scalar",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:signup",
+            "label": ""
+          },
+          {
+            "key": "b",
+            "dataset": "events",
+            "agg": "uniq",
+            "field": null,
+            "filter": "name:pageview",
+            "label": ""
+          }
+        ],
+        "filter": "site:$site",
+        "formulas": [
+          {
+            "expr": "a / b * 100",
+            "label": "Sign-ups per 100 visitors"
+          }
+        ],
+        "compare": "previous"
+      },
+      "display": {
+        "unit": "%",
+        "decimals": 2
+      }
+    },
+    {
+      "id": "f1",
+      "type": "funnel",
+      "title": "Sign-up to paid",
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      "query": {
+        "steps": [
+          {
+            "label": "Signed up",
+            "filter": "name:signup"
+          },
+          {
+            "label": "Created a project",
+            "filter": "name:project_created"
+          },
+          {
+            "label": "Viewed a report",
+            "filter": "name:report_viewed"
+          },
+          {
+            "label": "Started checkout",
+            "filter": "name:checkout_started"
+          },
+          {
+            "label": "Upgraded",
+            "filter": "name:upgrade"
+          }
+        ],
+        "window_ms": 86400000,
+        "actor": "visitor",
+        "filter": "site:$site"
+      },
+      "display": {}
+    },
+    {
+      "id": "t1",
+      "type": "timeseries",
+      "title": "Sign-ups and upgrades",
+      "layout": {
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      "query": {
+        "shape": "timeseries",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:signup",
+            "label": "Sign-ups"
+          },
+          {
+            "key": "b",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:upgrade",
+            "label": "Upgrades"
+          }
+        ],
+        "filter": "site:$site"
+      },
+      "display": {
+        "style": "bars",
+        "unit": "short"
+      }
+    },
+    {
+      "id": "p1",
+      "type": "pie",
+      "title": "Plans chosen",
+      "layout": {
+        "x": 0,
+        "y": 7,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "table",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:upgrade",
+            "label": "Upgrades"
+          }
+        ],
+        "filter": "site:$site",
+        "group_by": [
+          "props.plan"
+        ],
+        "limit": 6
+      },
+      "display": {}
+    },
+    {
+      "id": "p2",
+      "type": "toplist",
+      "title": "Sign-ups by method",
+      "layout": {
+        "x": 3,
+        "y": 7,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "table",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:signup",
+            "label": "Sign-ups"
+          }
+        ],
+        "filter": "site:$site",
+        "group_by": [
+          "props.method"
+        ],
+        "limit": 6
+      },
+      "display": {
+        "unit": "short"
+      }
+    },
+    {
+      "id": "p3",
+      "type": "table",
+      "title": "Most viewed reports",
+      "layout": {
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 4
+      },
+      "query": {
+        "shape": "table",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:report_viewed",
+            "label": "Views"
+          },
+          {
+            "key": "b",
+            "dataset": "events",
+            "agg": "uniq",
+            "field": null,
+            "filter": "name:report_viewed",
+            "label": "Visitors"
+          }
+        ],
+        "filter": "site:$site",
+        "group_by": [
+          "path"
+        ],
+        "limit": 10
+      },
+      "display": {
+        "unit": "short"
+      }
+    },
+    {
+      "id": "p4",
+      "type": "toplist",
+      "title": "Report views by kind",
+      "layout": {
+        "x": 0,
+        "y": 11,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "table",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:report_viewed",
+            "label": "Views"
+          }
+        ],
+        "filter": "site:$site",
+        "group_by": [
+          "props.kind"
+        ],
+        "limit": 8
+      },
+      "display": {
+        "unit": "short"
+      }
+    },
+    {
+      "id": "p5",
+      "type": "toplist",
+      "title": "Searches by scope",
+      "layout": {
+        "x": 3,
+        "y": 11,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "table",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "events",
+            "agg": "count",
+            "field": null,
+            "filter": "name:search",
+            "label": "Searches"
+          }
+        ],
+        "filter": "site:$site",
+        "group_by": [
+          "props.scope"
+        ],
+        "limit": 8
+      },
+      "display": {
+        "unit": "short"
+      }
+    },
+    {
+      "id": "s1",
+      "type": "timeseries",
+      "title": "Payment provider latency (p95)",
+      "layout": {
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "query": {
+        "shape": "timeseries",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "requests",
+            "agg": "p95",
+            "field": "duration_ms",
+            "filter": "kind:vendor route:Stripe*",
+            "label": "p95"
+          }
+        ],
+        "group_by": [
+          "route"
+        ]
+      },
+      "display": {
+        "style": "line",
+        "unit": "ms"
+      }
+    },
+    {
+      "id": "s2",
+      "type": "timeseries",
+      "title": "Background jobs processed",
+      "layout": {
+        "x": 0,
+        "y": 15,
+        "w": 6,
+        "h": 4
+      },
+      "query": {
+        "shape": "timeseries",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "requests",
+            "agg": "count",
+            "field": null,
+            "filter": "service:worker kind:http",
+            "label": "Jobs"
+          }
+        ],
+        "group_by": [
+          "route"
+        ]
+      },
+      "display": {
+        "style": "bars",
+        "stacked": true,
+        "unit": "short"
+      }
+    },
+    {
+      "id": "s3",
+      "type": "timeseries",
+      "title": "Job queue depth",
+      "layout": {
+        "x": 6,
+        "y": 15,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "timeseries",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "metrics",
+            "agg": "max",
+            "field": "value",
+            "filter": "name:queue.depth",
+            "label": "Waiting"
+          }
+        ]
+      },
+      "display": {
+        "style": "area"
+      }
+    },
+    {
+      "id": "s4",
+      "type": "timeseries",
+      "title": "Database pool in use",
+      "layout": {
+        "x": 9,
+        "y": 15,
+        "w": 3,
+        "h": 4
+      },
+      "query": {
+        "shape": "timeseries",
+        "series": [
+          {
+            "key": "a",
+            "dataset": "metrics",
+            "agg": "max",
+            "field": "value",
+            "filter": "name:db.pool.active",
+            "label": "Connections"
+          }
+        ],
+        "group_by": [
+          "host"
+        ]
+      },
+      "display": {
+        "style": "line"
+      }
+    }
+  ]
+}

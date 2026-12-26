@@ -1,0 +1,20 @@
+{
+  "name": "featherstat-site",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Builds the Featherstat website from README.md and docs/",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/ibm-plex-sans": "6.0.0",
+    "highlight.js": "11.13.0",
+    "markdown-it": "15.2.1"
+  }
+}

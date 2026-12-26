@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # a release build is what ships and what the tests below start
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  server:
+    name: Server (cargo build + test, Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # ~/.cargo registry + target/, keyed on Cargo.lock and the toolchain
+      - uses: Swatinem/rust-cache@v2
+      # the prebuilt libduckdb the duckdb crate downloads (about 60 MB); rust-cache prunes it from target/
+      - uses: actions/cache@v4
+        with:
+          path: target/duckdb-download
+          key: libduckdb-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: libduckdb-${{ runner.os }}-${{ runner.arch }}-
+      # compiled dependencies from the cache without the library they downloaded: fetch it again
+      - name: Library present, or downloaded again
+        run: ls target/duckdb-download/*/*/libduckdb.so || cargo clean --release -p libduckdb-sys || true
+      - name: Build
+        run: cargo build --release --locked
+      - name: Unit tests
+        run: cargo test --release --locked
+      - name: Version
+        run: ./target/release/featherstat --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # the tracker in headless Chrome against the server just built
+      - name: Tracker in a real browser
+        run: node tracker/test/browser.test.mjs
+        env:
+          # GitHub's runners do not allow Chrome's sandbox for an unprivileged user
+          CHROME_ARGS: --no-sandbox
+      - name: Seed a small database and check rollups against raw rows
+        run: |
+          ./target/release/featherstat --db /tmp/ci.duckdb --threads 2 seed --days 3 --events-per-day 30000
+          ./target/release/featherstat --db /tmp/ci.duckdb --threads 2 serve --demo --port 7799 &
+          for i in $(seq 1 50); do curl -fsS http://127.0.0.1:7799/api/health >/dev/null 2>&1 && break; sleep 0.2; done
+          python3 tools/verify.py --url http://127.0.0.1:7799 | tee /tmp/verify.txt
+          kill %1
+          grep -q ", 0 disagree" /tmp/verify.txt
+      - name: Three servers, one killed, one cut off, one wiped
+        run: python3 tools/clustertest.py --only kill,cut,wipe,stop --seed 1
+
+  web:
+    name: Dashboard (typecheck + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+
+  tracker:
+    name: Tracker (build + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tracker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      # dist/t.js is committed, because the server embeds it: it must be what the source builds to
+      - name: dist/t.js is up to date
+        run: git diff --exit-code -- dist/t.js
+      - run: npm test
+      - name: The same tests against the source
+        run: npm test
+        env:
+          FS_SRC: "1"
+
+  docker:
+    name: Docker image (build + smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: featherstat:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: The image, and three containers with the leader killed
+        run: tools/dockertest.sh featherstat:ci

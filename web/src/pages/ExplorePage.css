@@ -1,0 +1,50 @@
+/* Explore: the question panel and the title bar over the answer. */
+.ask {
+  position: relative;
+  margin-bottom: 12px;
+}
+.ask__mode {
+  float: right;
+  margin: 0 0 6px 12px;
+}
+.ask__titlebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 8px;
+}
+.ask__title {
+  flex: 0 1 560px;
+  min-width: 120px;
+  height: 30px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  outline: none;
+}
+.ask__title:hover {
+  border-color: var(--line);
+}
+.ask__title:focus {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.ask__hint {
+  margin: 8px 0 0;
+  color: var(--ink-4);
+  font-size: var(--fs-xs);
+}
+.explore__result--narrow .barlist__row,
+.explore__result--narrow .dtable tbody tr {
+  cursor: pointer;
+}
+.explore__result--narrow .barlist__row:hover .barlist__label {
+  color: var(--accent-strong);
+}

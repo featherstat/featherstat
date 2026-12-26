@@ -1,0 +1,434 @@
+/* Projects and sources: the picker in the top bar, the demo marker, the key that is shown
+   once, and the small pieces the Projects page and the forms share. */
+
+/* ---- top bar: project picker and source filter */
+.scopepick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ctl-h);
+  max-width: 200px;
+  min-width: 0;
+  padding: 0 7px 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  flex: 0 1 auto;
+}
+.scopepick .icon {
+  color: var(--ink-3);
+  flex: none;
+}
+.scopepick:hover,
+.scopepick.is-open {
+  border-color: var(--accent);
+}
+.scopepick__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scopepick--source {
+  max-width: 170px;
+  font-weight: 400;
+}
+.scopepick--all .scopepick__name {
+  color: var(--ink-2);
+}
+.scopepick--pinned {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.scopepick--pinned .icon:first-child {
+  color: var(--accent-strong);
+}
+.scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.scope + .topbar__where::before {
+  content: '/';
+  margin-right: 8px;
+  color: var(--ink-4);
+  font-weight: 400;
+}
+.topbar__where {
+  white-space: nowrap;
+}
+.scopemenu {
+  min-width: 250px;
+  max-width: 340px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+}
+.scopemenu__label {
+  padding: 6px 8px 4px;
+  color: var(--ink-4);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.scopemenu__note {
+  margin: 0;
+  padding: 6px 8px 8px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.scopemenu__item {
+  height: 30px;
+}
+.scopemenu__item.is-current {
+  color: var(--ink);
+  font-weight: 500;
+}
+.scopemenu__check {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  color: var(--accent-strong);
+  flex: none;
+}
+.scopemenu__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.scopemenu__slug {
+  color: var(--ink-4);
+  font: var(--fs-xs) var(--font-mono);
+  flex: none;
+}
+
+.usermenu__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.usermenu__who .usermenu__tags .tag {
+  margin-top: 0;
+}
+.demopill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-left: 4px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: help;
+  flex: none;
+}
+
+/* a project / source tag next to a name (insights, alerts, dashboards) */
+.ptag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  max-width: 180px;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--accent-wash);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  flex: none;
+}
+.ptag .icon {
+  color: var(--accent-strong);
+  flex: none;
+}
+.ptag--gone {
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+/* ---- narrow windows: the top bar keeps to one line */
+/* (what counts is the bar's own width: the side list next to it can be open or closed) */
+.topbar {
+  container: topbar / inline-size;
+}
+@container topbar (max-width: 1260px) {
+  .topbar__batch {
+    display: none;
+  }
+}
+@media (max-width: 1040px) {
+  .topbar__where,
+  .cmdk-btn__text,
+  .cmdk-btn kbd {
+    display: none;
+  }
+  .scopepick {
+    max-width: 150px;
+  }
+}
+.topbar__time,
+.topbar__user {
+  display: contents;
+}
+.nav-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgba(5, 9, 15, 0.55);
+}
+/* a phone: the navigation is a drawer, and the top bar has two rows: where you are, then when */
+@media (max-width: 720px) {
+  .shell.shell--narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell--narrow .nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(var(--nav-w), 80vw);
+    box-shadow: var(--shadow);
+  }
+  .shell--narrow .nav[hidden] {
+    display: none;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--topbar-h);
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .topbar::after {
+    content: '';
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -6px;
+    order: 2;
+  }
+  .topbar__time {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    order: 3;
+  }
+  .topbar__theme,
+  .topbar__user {
+    order: 1;
+  }
+  .topbar__user {
+    display: inline-flex;
+  }
+  .topbar .timepicker__btn {
+    min-width: 0;
+  }
+  .topbar .cmdk-btn {
+    padding: 0 7px;
+  }
+  .scopepick {
+    max-width: 128px;
+  }
+  .scopepick--source {
+    max-width: 100px;
+  }
+  .demopill {
+    font-size: 10px;
+    padding: 0 7px;
+    margin-left: 0;
+  }
+}
+
+/* ---- the key, shown once */
+.keyonce {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--accent-wash);
+}
+.keyonce__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.keyonce__head .icon {
+  color: var(--accent-strong);
+}
+.keyonce__once {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.keyonce__label {
+  margin: 2px 0 -4px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.keyonce__key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.keyonce__key code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--fs-sm) var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.keyonce .copyblock {
+  margin: 0;
+}
+.keyonce .copyblock pre {
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.keywait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.keywait i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  flex: none;
+  animation: keywait-pulse 1.6s ease-in-out infinite;
+}
+.keywait.is-on {
+  color: var(--good-ink);
+}
+.keywait.is-on i {
+  background: var(--good);
+  animation: none;
+}
+@keyframes keywait-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .keywait i {
+    animation: none;
+  }
+}
+
+/* ---- a UUID, discreet, with copy */
+.uuid {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-4);
+  font: var(--fs-xs) var(--font-mono);
+  cursor: pointer;
+}
+.uuid:hover,
+.uuid:focus-visible {
+  color: var(--ink-2);
+}
+.uuid .icon {
+  flex: none;
+  opacity: 0.7;
+}
+.uuid__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- project / source selects inside forms */
+.scopefields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.scopefields > .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.scopefields .select {
+  width: 100%;
+}
+
+/* ---- dashboards: the pin */
+.dash__pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.dash__pinned .icon {
+  color: var(--accent-strong);
+}
+.dash__pin {
+  flex: 1 1 100%;
+  max-width: 560px;
+}
+.dash__pin .field {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.dash__pin .field__label {
+  flex: none;
+  margin: 0;
+}
+.list__pin {
+  margin-left: 8px;
+}
+.al-row__tag .ptag {
+  margin-left: 0;
+}
+
+/* a phone: page titles and their actions stack */
+@media (max-width: 720px) {
+  .page__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .page__actions {
+    flex-wrap: wrap;
+  }
+}

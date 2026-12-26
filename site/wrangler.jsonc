@@ -1,0 +1,12 @@
+// Cloudflare Workers static assets: no Worker code, only the files in dist/.
+// Build first (npm ci && npm run build). The account and the domain are set
+// outside this file.
+{
+  "name": "featherstat-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

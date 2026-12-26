@@ -1,0 +1,156 @@
+/* The Projects page: one card per project with its sources. Shares the settings look
+   (pages/SettingsPage.css). */
+
+.page--projects {
+  max-width: 1180px;
+}
+.proj-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.proj-removedtoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.proj-removedtoggle input {
+  accent-color: var(--accent);
+}
+.proj {
+  overflow: hidden;
+}
+.proj--removed {
+  opacity: 0.78;
+}
+.proj__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px 11px;
+  border-bottom: 1px solid var(--line);
+}
+.proj__id {
+  min-width: 0;
+}
+.proj__titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.proj__name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.proj__slug {
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font: var(--fs-xs) var(--font-mono);
+}
+.proj__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.proj__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+}
+.proj__sources td {
+  vertical-align: top;
+}
+.proj__sources .list__desc {
+  display: block;
+}
+.proj__sources tr.is-removed td {
+  color: var(--ink-4);
+}
+.proj__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.proj__state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  flex: none;
+}
+.proj__state.is-live i {
+  background: var(--good);
+}
+.proj__state.is-wait i {
+  background: var(--warn);
+}
+.proj__prefix {
+  display: block;
+  color: var(--ink-3);
+  font: var(--fs-xs) var(--font-mono);
+}
+.proj__empty {
+  padding: 18px 16px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.proj-move pre {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink-2);
+  font: var(--fs-sm) / 1.55 var(--font-mono);
+  overflow-x: auto;
+}
+.proj-move ul {
+  margin: 10px 0 10px;
+  padding-left: 18px;
+  list-style: disc;
+  max-width: 96ch;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.proj-form .select {
+  width: 100%;
+}
+.proj-template {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink-2);
+  font: var(--fs-xs) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .proj__head {
+    flex-direction: column;
+  }
+  .proj__actions {
+    justify-content: flex-start;
+  }
+  .proj__sources {
+    display: block;
+    overflow-x: auto;
+  }
+}

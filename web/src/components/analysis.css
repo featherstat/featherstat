@@ -1,0 +1,125 @@
+/* Shared by the product-analysis pages (Funnels, Retention, Flows) and Uptime.
+   Everything here is prefixed `ana-` so it cannot collide with styles/app.css. */
+
+.ana-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ana-opts + .ana-opts,
+.qb__series + .ana-opts {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ana-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ana-opt--grow {
+  flex: 1 1 260px;
+}
+.ana-opt--combo {
+  flex: 0 1 260px;
+  min-width: 180px;
+}
+.ana-opt .seg {
+  align-self: flex-start;
+}
+.ana-num {
+  width: 72px;
+}
+.ana-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.ana-hint .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.ana-hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font-size: inherit;
+}
+.ana-hint button:hover {
+  text-decoration: underline;
+}
+
+.ana-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ana-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.ana-tile {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.ana-tile__label {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ana-tile__value {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ana-tile--hero .ana-tile__value {
+  font-size: 40px;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.ana-tile__value small {
+  margin-left: 1px;
+  color: var(--ink-3);
+  font-size: 0.5em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ana-tile__sub {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ana-head-spacer {
+  flex: 1;
+}
+.ana-body {
+  padding: 4px 12px 12px;
+  transition: opacity 0.2s;
+}
+.ana-body--flush {
+  padding: 0;
+}
+.ana-state {
+  min-height: 220px;
+  display: grid;
+}

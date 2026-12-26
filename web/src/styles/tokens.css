@@ -1,0 +1,128 @@
+/* Design tokens. Dark is the default; [data-theme="light"] on <html> switches.
+   Chart surfaces and the eight series hues are a validated set (fixed order,
+   stepped per theme) — change them together, not one at a time. Mirrors lib/palette.ts. */
+
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 19px;
+
+  --r-sm: 3px;
+  --r-md: 5px;
+  --r-lg: 8px;
+
+  --nav-w: 204px;
+  --nav-w-collapsed: 52px;
+  --topbar-h: 46px;
+  --ctl-h: 28px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0c1016;
+  --bg-nav: #0f141b;
+  --surface: #141a23;
+  --surface-2: #1b2330;
+  --surface-3: #242d3b;
+  --overlay: #19202b;
+
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+
+  --ink: #e8edf5;
+  --ink-2: #b4bdcc;
+  --ink-3: #8390a4;
+  --ink-4: #566173;
+
+  --accent: #3987e5;
+  --accent-strong: #5598e7;
+  --accent-wash: rgba(57, 135, 229, 0.14);
+  --on-accent: #ffffff;
+
+  --good: #0ca30c;
+  --good-ink: #41b641;
+  --warn: #fab219;
+  --warn-ink: #fab219;
+  --warn-wash: rgba(250, 178, 25, 0.12);
+  --serious: #ec835a;
+  --crit: #d03b3b;
+  --crit-ink: #e66767;
+  --crit-wash: rgba(208, 59, 59, 0.14);
+
+  --chart-grid: #222b38;
+  --chart-axis: #303a49;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #0ca30c;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  --series-overflow: #667186;
+
+  --map-land: #1f2733;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --scrim: rgba(0, 0, 0, 0.62);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f8fb;
+  --bg-nav: #eef2f7;
+  --surface: #ffffff;
+  --surface-2: #f1f4f9;
+  --surface-3: #e3e8f0;
+  --overlay: #ffffff;
+
+  --line: rgba(16, 22, 35, 0.1);
+  --line-strong: rgba(16, 22, 35, 0.2);
+
+  --ink: #101623;
+  --ink-2: #465066;
+  --ink-3: #6b7689;
+  --ink-4: #a3acbb;
+
+  --accent: #2a78d6;
+  --accent-strong: #1c5cab;
+  --accent-wash: rgba(42, 120, 214, 0.1);
+  --on-accent: #ffffff;
+
+  --good: #0ca30c;
+  --good-ink: #0a7a0a;
+  --warn: #fab219;
+  --warn-ink: #8a5a00;
+  --warn-wash: rgba(250, 178, 25, 0.2);
+  --serious: #ec835a;
+  --crit: #d03b3b;
+  --crit-ink: #b42a2a;
+  --crit-wash: rgba(208, 59, 59, 0.1);
+
+  --chart-grid: #dfe5ee;
+  --chart-axis: #b9c2d0;
+
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  --series-overflow: #8390a4;
+
+  --map-land: #e3e8f0;
+  --shadow: 0 12px 40px rgba(16, 22, 35, 0.16), 0 2px 8px rgba(16, 22, 35, 0.08);
+  --scrim: rgba(16, 22, 35, 0.38);
+}

@@ -1,0 +1,61 @@
+.livemap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.livemap__svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.livemap__land {
+  fill: var(--map-land);
+  stroke: var(--surface);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.livemap__pt {
+  transition: transform 0.6s var(--ease);
+}
+.livemap__dot {
+  fill: color-mix(in srgb, var(--series-1) 38%, transparent);
+  stroke: var(--series-1);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  transition: r 0.6s var(--ease);
+}
+.livemap__core {
+  fill: var(--series-1);
+  pointer-events: none;
+}
+.livemap__pulse {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: livemap-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+.livemap__pt:hover .livemap__dot {
+  fill: color-mix(in srgb, var(--series-1) 65%, transparent);
+  stroke: var(--ink);
+}
+@keyframes livemap-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+.livemap__legend {
+  padding-top: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .livemap__pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
