@@ -4,7 +4,7 @@
 and embedded by the server (`include_str!`) to be served at `GET /t.js`.
 
 ```bash
-npm run build     # node build.mjs: local esbuild if installed, else npx esbuild@0.24.2
+npm run build     # node build.mjs: local esbuild if installed, else npx esbuild@0.28.2
 npm test          # node --test, against dist/t.js (FS_SRC=1 tests the source)
 npm run test:browser   # the built tracker in headless Chrome against a real server
 ```

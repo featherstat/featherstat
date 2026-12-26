@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, 'src', 'featherstat.js');
 const out = join(here, 'dist', 't.js');
-const ESBUILD = 'esbuild@0.24.2';
+const ESBUILD = 'esbuild@0.28.2';
 const options = { minify: true, target: 'es2017', legalComments: 'none', charset: 'utf8' };
 
 const source = readFileSync(src, 'utf8');
