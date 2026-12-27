@@ -30,6 +30,12 @@ here.
 
 ### Added
 
+- **Traces.** Spans sent over OpenTelemetry are now stored, and the new Traces page
+  lists the newest or slowest requests and opens each as a timeline of its steps,
+  with the log lines written along the way. Log lines that belong to a trace have an
+  "Open trace" button. Kept for 7 days by default (`retention.spans`);
+  `ingest.trace_sample_pct` stores a share of them. `GET /api/traces`,
+  `GET /api/traces/{id}`, dataset `spans`. See `docs/OTEL.md`.
 - **Three servers that take over from each other.** Every server has a full
   copy; when the leading one stops, another one leads after about five seconds
   (one second when it is stopped on purpose) and nothing that was accepted is

@@ -108,6 +108,12 @@ when you are signed in.
 until Settings → Servers shows it as ready. Take the leader last. It hands over
 when it is stopped with `SIGTERM`.
 
+A version that adds a new kind of data needs one more step. A server that still runs
+the old version cannot store it, stops following, and says "upgrade this node" in its
+log until its binary is replaced. The first version with traces is one: while the
+upgrade is under way, set `FEATHERSTAT_TRACE_SAMPLE=0` on the new ones, and remove it
+when all three are upgraded.
+
 **Replace a machine.** Start the new one with the same address and an empty disk.
 It takes the place of the old one. If the address has to change, stop all three,
 change the list on all of them, and start over from one (below).

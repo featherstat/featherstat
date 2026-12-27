@@ -275,6 +275,16 @@ Newest first; `filter` is over the `sessions` dataset.
 
 Ids are strings (they are 64-bit). `GET /api/sessions/{session_id}/events` → `{"events":[{"ts","name","path","value","duration_ms","props"}], "ms"}` oldest first.
 
+### `GET /api/traces?from=&to=&filter=&sort=newest&limit=50&before=`
+
+Requests into a service: the start of each trace, and every place where it entered another service. `filter` is over the `spans` dataset; `sort` is `newest` or `slowest` (one page, no `next`); `limit` at most 500.
+
+```json
+{"traces": [{"ts": 0, "us": 120, "trace_id": "4bf9…", "span_id": "00f0…", "parent_id": "", "service": "web", "host": "web-1", "name": "POST /checkout", "kind": "server", "entry": "root", "status": "error", "message": "payment failed", "duration_ms": 840.0, "site": "shop"}], "next": null, "ms": 1.0}
+```
+
+`GET /api/traces/{trace_id}?at=<ms>` → `{"trace_id", "spans": [the same fields plus "origin" and "attrs"], "logs": [{"ts", "service", "level", "message", "span_id"}], "truncated", "ms"}`, oldest first, at most 5000 spans and 500 log lines. `at` is any moment within the trace: it makes the search shorter and can be left out. `404` when nothing of the trace is stored.
+
 ## 6. Dashboards
 
 A dashboard is a JSON document the server stores as-is (it sets `id`, `updated_at`,
@@ -451,7 +461,7 @@ A forged beacon (anyone can `curl` one with any `Origin`) passes the allowlist; 
 
 OTLP/HTTP on its standard paths, so an OpenTelemetry SDK or Collector can send here with no custom code (`OTEL_EXPORTER_OTLP_ENDPOINT=http://<this server>`). Bodies are `application/x-protobuf` or `application/json` (OTLP/JSON), optionally `Content-Encoding: gzip`, at most 32 MB; the key is the one above (§12). These endpoints follow the OTLP specification rather than the rules at the top of this file: they answer `200` with an `Export…ServiceResponse` in the request's encoding (`partial_success` when some items were rejected), and errors are a `Status` message: `400` undecodable, `401` bad token, `413`, `415`, and `503` (retryable) when rows cannot be taken right now. No gRPC.
 
-Log records become `logs` rows, metric points `metrics` rows (cumulative counters and histograms as per-interval increases, histograms as `<name>.count/.sum/.p50/.p95/.p99`), SERVER/CONSUMER spans `requests` rows with `kind=http`, CLIENT/PRODUCER spans `kind=vendor`, and `exception` span events error `logs`. Spans themselves are not stored. Setup, the full mapping and what is dropped: `docs/OTEL.md`.
+Log records become `logs` rows, metric points `metrics` rows (cumulative counters and histograms as per-interval increases, histograms as `<name>.count/.sum/.p50/.p95/.p99`), SERVER/CONSUMER spans `requests` rows with `kind=http`, CLIENT/PRODUCER spans `kind=vendor`, and `exception` span events error `logs`. Every span is also stored in `spans` (`GET /api/traces`). Setup, the full mapping and what is dropped: `docs/OTEL.md`.
 
 ## 10. Misc
 
@@ -681,7 +691,7 @@ The routes for setup status, invitations, projects and sources (`GET /api/setup`
 | `POST /e`, `OPTIONS /e`, `GET /t.js`, `OPTIONS /api/ingest/{kind}`, the dashboard's own files | public |
 | `POST /api/ingest/{kind}`, `POST /v1/logs`, `/v1/metrics`, `/v1/traces` | ingest key (`ingest` or `admin` scope) once one exists; public until then |
 | `GET /api/health`, `GET /api/me`, `POST /api/login` ✎, `POST /api/logout` ✎, `POST /api/setup` ✎ | anyone |
-| `GET /api/schema`, `GET /api/values`, `POST /api/query`, `POST /api/rows`, `POST /api/funnel`, `POST /api/retention`, `POST /api/flow`, `GET /api/sessions`, `GET /api/sessions/{id}/events` | viewer |
+| `GET /api/schema`, `GET /api/values`, `POST /api/query`, `POST /api/rows`, `POST /api/funnel`, `POST /api/retention`, `POST /api/flow`, `GET /api/sessions`, `GET /api/sessions/{id}/events`, `GET /api/traces`, `GET /api/traces/{id}` | viewer |
 | `GET /api/live` (WebSocket), `GET /api/perf` | viewer |
 | `POST /api/sql` | `FEATHERSTAT_SQL_ROLE` (editor); the statement is recorded in the audit log |
 | `GET /api/dashboards`, `GET /api/dashboards/{id}` | viewer |
@@ -852,6 +862,7 @@ A site is the value the tracker sends as `s` (`data-site`) and the `site` field 
 | `ingest.blocked_referrers` | `[]` | | more referrer hosts to drop beacons from (a host also covers its subdomains) |
 | `ingest.honor_gpc`, `ingest.honor_dnt` | true, false | `FEATHERSTAT_HONOR_GPC`, `FEATHERSTAT_HONOR_DNT` | do not record browsers that send `Sec-GPC: 1` / `DNT: 1` |
 | `ingest.max_event_age_days` | 730 | | rows with an older `ts` are rejected (`0` = any age) |
+| `ingest.trace_sample_pct` | 100 | `FEATHERSTAT_TRACE_SAMPLE` | share of traces whose spans are stored, 0 to 100. Chosen by trace id: whole traces, the same ones on every server. `requests` and `logs` are not affected |
 | `ingest.idempotency_window_s`, `ingest.otlp_dedupe_window_s` | 86400, 3600 | | §9 *Retries* (at most 30 days / one day) |
 | `scrub.enabled` | true | `FEATHERSTAT_SCRUB=off` | master switch |
 | `scrub.email`, `scrub.jwt`, `scrub.token`, `scrub.secret`, `scrub.card` | true | `FEATHERSTAT_SCRUB=email,jwt,…` (only these) or `+ip,-card` (adjust) | the built-in detectors → `[email]`, `[jwt]`, `[token]`, `[redacted]`, `[card]` |
@@ -862,7 +873,7 @@ A site is the value the tracker sends as `s` (`data-site`) and the `site` field 
 | `scrub.rules` | `[]` | | `[{"name": "nhs", "pattern": "\\b\\d{3} \\d{3} \\d{4}\\b", "replacement": null}]`: regular expressions (Rust `regex` syntax, at most 50, 1000 characters each, must not match the empty string) applied after the built-ins; a match becomes `[<name>]` or `replacement` (`$1` refers to a group) |
 | `privacy.user_attr_keys` | `["user_id", "user.id", "enduser.id"]` | | attribute keys of `logs.attrs` that carry a user id, for export and erase |
 | `retention.default_days` | none | `FEATHERSTAT_RAW_RETENTION_DAYS` | raw rows of every dataset are deleted after this many days |
-| `retention.events`, `.sessions`, `.requests`, `.logs`, `.metrics`, `.checks` | none | `FEATHERSTAT_RETENTION=logs=14,events=400,…` | per dataset; `0` = keep for ever whatever the default; unset = the default. `sessions` follow `events` unless set |
+| `retention.events`, `.sessions`, `.requests`, `.logs`, `.metrics`, `.checks`, `.spans` | none; `.spans` 7 | `FEATHERSTAT_RETENTION=logs=14,events=400,…` | per dataset; `0` = keep for ever whatever the default; unset = the default. `sessions` follow `events` unless set; `spans` are kept 7 days, or fewer when `default_days` is smaller |
 
 Scrubbing is applied to every row of every source before it is journaled: log messages and attributes, event names, paths, UTM values, properties and user ids, request routes, metric tags, uptime URLs and errors. Changing a setting affects rows that arrive afterwards.
 

@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { path: '/flows', label: 'Flows', icon: 'flows', group: 'Product' },
   { path: '/sessions', label: 'Sessions', icon: 'sessions', group: 'Product' },
   { path: '/logs', label: 'Logs', icon: 'logs', group: 'Observability' },
+  { path: '/traces', label: 'Traces', icon: 'traces', group: 'Observability' },
   { path: '/uptime', label: 'Uptime', icon: 'uptime', group: 'Observability' },
   { path: '/alerts', label: 'Alerts', icon: 'bell', group: 'Observability' },
   { path: '/sql', label: 'SQL', icon: 'sql', group: 'Tools' },

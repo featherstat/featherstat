@@ -349,8 +349,15 @@ class Probe(threading.Thread):
             try:
                 c = http.client.HTTPConnection("127.0.0.1", WEB[i], timeout=1.0)
                 c.request("POST", "/api/ingest/logs", json.dumps({"logs": [{"service": "probe", "message": "x"}]}), {"content-type": "application/json", "authorization": "Bearer ingest-token-for-tests"})
-                if c.getresponse().status == 202:
+                r = c.getresponse()
+                r.read()
+                if r.status == 202:
                     self.ok.append(time.time())
+                if i % 2:
+                    t = time.time_ns()
+                    span = {"traceId": f"{t:032x}", "spanId": f"{t:016x}", "name": "probe", "kind": 1, "startTimeUnixNano": str(t), "endTimeUnixNano": str(t + 10**6)}
+                    c.request("POST", "/v1/traces", json.dumps({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}), {"content-type": "application/json", "authorization": "Bearer ingest-token-for-tests"})
+                    c.getresponse().read()
                 c.close()
             except Exception:
                 pass
@@ -499,6 +506,7 @@ def compare():
         "event ids": f"SELECT CAST(substr(path, 5) AS INTEGER) FROM events WHERE site = '{SITE}' AND path LIKE '/ct/%'",
         "logs": f"SELECT count(*), sum(hash(ts, service, message))::VARCHAR FROM logs WHERE ts < {until}",
         "metrics": f"SELECT count(*) FROM metrics WHERE ts < {until}",
+        "spans": f"SELECT count(*), sum(hash(ts, trace_id, span_id, name))::VARCHAR FROM spans WHERE ts < {until}",
         "sessions": "SELECT count(*), sum(pageviews), sum(events) FROM sessions",
         "wrong session counters": "SELECT count(*) FROM sessions s JOIN (SELECT session_id, count(*) n FROM events WHERE name NOT IN ('engage', 'web_vital') GROUP BY 1) e USING (session_id) WHERE s.events <> e.n",
         "session rows": "SELECT count(DISTINCT session_id) FROM events",

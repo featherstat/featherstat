@@ -334,7 +334,7 @@ pub fn adopt(cfg: &Config, project: &str, services: &[String], dry_run: bool) ->
     let p = app.projects.project(project).ok_or_else(|| anyhow!("there is no project '{project}' (see: featherstat project list)"))?;
     let site = quote(&p.slug);
     let which = if services.is_empty() { "coalesce(service, '') <> 'featherstat'".to_string() } else { format!("service IN ({})", services.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")) };
-    let mut tables: Vec<(usize, &str, String)> = [(crate::ingest::REQUESTS, "requests"), (crate::ingest::LOGS, "logs"), (crate::ingest::METRICS, "metrics")].into_iter().map(|(i, t)| (i, t, format!("coalesce(site, '') = '' AND {which}"))).collect();
+    let mut tables: Vec<(usize, &str, String)> = [(crate::ingest::REQUESTS, "requests"), (crate::ingest::LOGS, "logs"), (crate::ingest::METRICS, "metrics"), (crate::ingest::SPANS, "spans")].into_iter().map(|(i, t)| (i, t, format!("coalesce(site, '') = '' AND {which}"))).collect();
     if services.is_empty() {
         tables.push((crate::ingest::CHECKS, "checks", "coalesce(site, '') = ''".to_string()));
     }

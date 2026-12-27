@@ -22,7 +22,7 @@
 use crate::api::{blocking, ApiError, Res, St};
 use crate::app::{now_ms, App};
 use crate::db::{quote, V};
-use crate::ingest::{Flagger, Writer, ev, EVENTS, EVENT_PROPS, LOGS, NDS, SESSIONS};
+use crate::ingest::{Flagger, Writer, ev, EVENTS, EVENT_PROPS, LOGS, NDS, SESSIONS, SPANS};
 use crate::protect::Job;
 use crate::rollup;
 use crate::schema::*;
@@ -130,7 +130,7 @@ impl Subject {
         format!("({} OR session_id IN (SELECT session_id FROM {sess_table}))", self.direct())
     }
 
-    /// Log lines whose attributes carry the user id under one of the configured keys.
+    /// Log lines and trace spans whose attributes carry the user id under one of the configured keys.
     fn logs_where(&self) -> Option<String> {
         if self.user_ids.is_empty() || self.attr_keys.is_empty() {
             return None;
@@ -209,7 +209,8 @@ fn export_blocking(app: &App, s: &Subject) -> Result<J> {
     fetch(EVENTS, s.events_where("_subject_s"))?;
     fetch(SESSIONS, s.sessions_where("_subject_s"))?;
     if let Some(w) = s.logs_where() {
-        fetch(LOGS, w)?;
+        fetch(LOGS, w.clone())?;
+        fetch(SPANS, w)?;
     }
     conn.execute_batch("DROP TABLE IF EXISTS _subject_s;").ok();
     Ok(json!({
@@ -221,7 +222,7 @@ fn export_blocking(app: &App, s: &Subject) -> Result<J> {
         "not_included": [
             "Aggregates (rollups): counts and sums per time bucket and dimension, which do not identify a person.",
             "requests, metrics and checks rows: they have no user field.",
-            "Log lines that mention the person only in free text (the message), or under an attribute key that is not in settings privacy.user_attr_keys.",
+            "Log lines and trace spans that mention the person only in free text (a message, a name), or under an attribute key that is not in settings privacy.user_attr_keys.",
             "Events from before the person was identified in a visit other than the ones listed (a visitor id changes every day and is not linked to a user).",
         ],
     }))
@@ -299,7 +300,7 @@ pub fn erase(w: &mut Writer, req: &EraseReq) -> Result<J> {
     let wm_day = app.wm.read()[L_DAY];
     let (ev_where, se_where, lg_where) = (s.events_where("_erase_s"), s.sessions_where("_erase_s"), s.logs_where());
     let mut plan: Vec<(usize, &str, String, Vec<Ms>, i64)> = Vec::new();
-    for (idx, cond) in [(EVENTS, Some(ev_where)), (SESSIONS, Some(se_where)), (LOGS, lg_where)] {
+    for (idx, cond) in [(EVENTS, Some(ev_where)), (SESSIONS, Some(se_where)), (LOGS, lg_where.clone()), (SPANS, lg_where)] {
         let Some(cond) = cond else { continue };
         let name = DATASETS[idx].name;
         let n = crate::db::scalar_i64(&w.conn, &format!("SELECT count(*) FROM {name} WHERE {cond}"))?;
@@ -609,6 +610,12 @@ mod tests {
                 }
             }
         }
+        for who in ["alice", "bob"] {
+            let mut span = crate::ingest::empty_row(SPANS, now);
+            span.set_s(7, "0a");
+            span.v[12] = crate::ingest::Val::J(Some(json!({"user": {"id": who}}).to_string()));
+            app.ingest(SPANS, vec![span]);
+        }
         app.ingest(LOGS, vec![App::log_row(&json!({"service": "api", "message": "m", "attrs": {"user_id": "alice"}}), now).unwrap(), App::log_row(&json!({"service": "api", "message": "m", "attrs": {"user": {"id": "alice"}}}), now).unwrap(), App::log_row(&json!({"service": "api", "message": "m", "attrs": {"user_id": "bob"}}), now).unwrap()]);
         w.last_session_sync = 0;
         w.flush().unwrap();
@@ -638,11 +645,11 @@ mod tests {
         let subject = Subject::new(&app, &SubjectReq { user_id: Some("alice".into()), ..Default::default() }).unwrap();
         // a dry run changes nothing
         let dry = erase(&mut w, &EraseReq { subject: subject.clone(), dry_run: true, actor: "test".into() }).unwrap();
-        assert_eq!(dry["would_delete"], json!({"events": 16, "sessions": 4, "logs": 2}));
+        assert_eq!(dry["would_delete"], json!({"events": 16, "sessions": 4, "logs": 2, "spans": 1}));
         assert_eq!(one(&w, "SELECT count(*) FROM events"), n);
         let out = erase(&mut w, &EraseReq { subject: subject.clone(), dry_run: false, actor: "test".into() }).unwrap();
         // alice's 2 visitors x 2 days x 4 events — including each visit's first pageview, from before she logged in
-        assert_eq!(out["deleted"], json!({"events": 16, "sessions": 4, "logs": 2}));
+        assert_eq!(out["deleted"], json!({"events": 16, "sessions": 4, "logs": 2, "spans": 1}));
         assert_eq!(out["rollups"], json!({"closed_days_rebuilt": 2, "today_rebuilt": true}));
         assert_eq!(one(&w, "SELECT count(*) FROM events"), n - 16);
         assert_eq!(one(&w, "SELECT count(*) FROM events WHERE user_id = 'alice'") + one(&w, "SELECT count(*) FROM sessions WHERE user_id = 'alice'"), 0);
@@ -669,7 +676,7 @@ mod tests {
         assert_eq!(log.rows[0][0].key(), "test");
         assert!(!log.rows[0][1].key().contains("alice") && !log.rows[0][2].key().contains("alice"));
         let again = erase(&mut w, &EraseReq { subject, dry_run: false, actor: "test".into() }).unwrap();
-        assert_eq!(again["deleted"], json!({"events": 0, "sessions": 0, "logs": 0}));
+        assert_eq!(again["deleted"], json!({"events": 0, "sessions": 0, "logs": 0, "spans": 0}));
         assert_eq!(app.db.kv_get("erase_pending").as_deref(), Some("0"));
     }
 

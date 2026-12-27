@@ -164,7 +164,7 @@ adds safety, not capacity. [Set up three servers](docs/CLUSTER.md)
 | Funnels | Yes | Yes | Yes, not in the self-hosted edition | Yes | Yes | Yes |
 | Session replay | **No** | – | No | Yes | Yes | Yes |
 | Logs | Yes | – | – | – | Yes | Yes |
-| Trace view | **No** | – | – | – | Beta | Yes |
+| Trace view | Yes, for OpenTelemetry | – | – | – | Beta | Yes |
 | Uptime checks | Yes | – | – | – | – | Yes |
 | Links to ad networks | **No** | Yes | – | – | – | – |
 <!-- /compare -->
@@ -175,8 +175,9 @@ it either way. [Sources and details](docs/COMPARISON.md)
 ## When to choose something else
 
 - You need ad reports or a link to an ad network.
-- You want to replay sessions on video, or follow one request through many
-  services in a trace view.
+- You want to replay sessions on video.
+- You want a map of your services drawn from traces, or a search in every
+  attribute of every step. The trace view shows one request at a time.
 - You have much more than about one million events a day. That is where one
   server is comfortable. [Capacity](docs/CAPACITY.md) shows what happens above it.
 - You need software with a long history. Featherstat is new, and there is no

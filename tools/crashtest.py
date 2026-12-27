@@ -99,6 +99,7 @@ class Sender(threading.Thread):
         super().__init__(daemon=True)
         self.idx, self.counter, self.lock, self.stop_evt = idx, counter, lock, stop_evt
         self.sent, self.acked, self.refused = [], [], 0
+        self.traces, self.traces_acked = [], []
         self.r = random.Random(rng.random())
 
     def next_ids(self, n):
@@ -111,6 +112,20 @@ class Sender(threading.Thread):
         conn = http.client.HTTPConnection("127.0.0.1", args.port, timeout=5)
         try:
             while not self.stop_evt.is_set():
+                if self.r.random() < 0.15:
+                    # a trace of three spans over OTLP, answered 200
+                    tid = f"{self.r.getrandbits(128):032x}"
+                    t = time.time_ns()
+                    spans = [{"traceId": tid, "spanId": f"{k + 1:016x}", "parentSpanId": f"{k:016x}" if k else "", "name": "step", "kind": 1, "startTimeUnixNano": str(t), "endTimeUnixNano": str(t + 10**6)} for k in range(3)]
+                    self.traces.append(tid)
+                    conn.request("POST", "/v1/traces", json.dumps({"resourceSpans": [{"scopeSpans": [{"spans": spans}]}]}), {"content-type": "application/json"})
+                    resp = conn.getresponse()
+                    resp.read()
+                    if resp.status == 200:
+                        self.traces_acked.append(tid)
+                    else:
+                        self.refused += 1
+                    continue
                 visitor = self.r.randrange(args.visitors)
                 if self.idx % 4 == 3:
                     # a browser beacon; loopback is a trusted proxy, so X-Forwarded-For names the visitor
@@ -190,6 +205,20 @@ def check(all_sent, all_acked):
     return problems, len(present), len(lost), len(dup), sum(1 for i in present if i not in all_acked)
 
 
+def check_traces(sent, acked):
+    stored = dict(sql("SELECT trace_id, count(*) FROM spans GROUP BY 1"))
+    problems = []
+    lost = [t for t in acked if t not in stored]
+    partial = [t for t, n in stored.items() if n != 3]
+    if lost:
+        problems.append(f"{len(lost)} acknowledged traces are missing, e.g. {lost[:2]}")
+    if partial:
+        problems.append(f"{len(partial)} traces do not have their 3 spans exactly once, e.g. {[(t, stored[t]) for t in partial[:3]]}")
+    if set(stored) - sent:
+        problems.append("stored traces were never sent")
+    return problems
+
+
 def replay_line(since):
     with open(LOG) as f:
         f.seek(since)
@@ -204,6 +233,7 @@ def main():
     os.makedirs(os.path.dirname(args.db) or ".", exist_ok=True)
     counter, lock = [0], threading.Lock()
     all_sent, all_acked = set(), set()
+    tr_sent, tr_acked = set(), set()
     failures = 0
     start()
     print(f"server {args.bin} on :{args.port}, db {args.db}, ack={args.ack}, {args.threads} sender threads, site {SITE}")
@@ -229,10 +259,13 @@ def main():
         for s in senders:
             all_sent.update(s.sent)
             all_acked.update(s.acked)
+            tr_sent.update(s.traces)
+            tr_acked.update(s.traces_acked)
         t = time.time()
         start()
         up_ms = (time.time() - t) * 1000
         problems, present, lost, dup, unacked_present = check(all_sent, all_acked)
+        problems += check_traces(tr_sent, tr_acked)
         if refused:
             problems.append(f"{refused} requests were refused while the server was up")
         kind = "SIGTERM" if graceful else "kill -9"
@@ -244,7 +277,7 @@ def main():
     stop(signal.SIGTERM)
     if not args.keep and not failures:
         cleanup_files()
-    print(f"\n{args.rounds} crash rounds + 1 clean restart, {len(all_acked)} acknowledged events: " + ("PASS — none lost, none duplicated, rollups and sessions agree with the raw rows" if not failures else f"FAIL — {failures} problems (database kept at {args.db}, log {LOG})"))
+    print(f"\n{args.rounds} crash rounds + 1 clean restart, {len(all_acked)} acknowledged events, {len(tr_acked)} acknowledged traces: " + ("PASS — none lost, none duplicated, rollups and sessions agree with the raw rows" if not failures else f"FAIL — {failures} problems (database kept at {args.db}, log {LOG})"))
     sys.exit(1 if failures else 0)
 
 

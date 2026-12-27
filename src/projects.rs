@@ -18,7 +18,7 @@ use crate::audit::Entry;
 use crate::auth::{self, KeyInfo, Scope as KeyScope, Who};
 use crate::db::{run, Db};
 use crate::filter::Expr;
-use crate::ingest::{Row, Val, EVENTS, LOGS, METRICS, REQUESTS};
+use crate::ingest::{Row, Val, EVENTS, LOGS, METRICS, REQUESTS, SPANS};
 use crate::schema::{Dataset, Ms, DATASETS};
 use anyhow::{anyhow, bail, Result};
 use axum::extract::Path;
@@ -497,7 +497,7 @@ pub fn stamp(ds: usize, row: &mut Row, site: Option<&str>, origin: Option<&str>)
             None if !row.s(i).is_empty() => return,
             None => match ds {
                 EVENTS => row.s(crate::ingest::ev::PLATFORM).to_string(),
-                REQUESTS | LOGS => row.s(0).to_string(),
+                REQUESTS | LOGS | SPANS => row.s(0).to_string(),
                 METRICS => row.s(2).to_string(),
                 _ => String::new(),
             },

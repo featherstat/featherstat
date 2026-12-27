@@ -57,9 +57,10 @@ OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer $FEATHERSTAT_INGEST_TOKEN"   # 
 Log records land in `logs`, metric points in `metrics` (counters as
 per-interval increases, histograms as count / sum / p50 / p95 / p99), server
 spans in `requests` and client spans as vendor calls; exceptions recorded on
-spans become error logs. It is an adapter in front of the existing tables, not
-a tracing backend: spans are not kept and there is no trace view. OTLP over
-HTTP only (protobuf or JSON, gzip); for gRPC put a Collector in between.
+spans become error logs. The spans themselves are kept for 7 days (a setting) and
+open on the **Traces** page: the newest or slowest requests, and each one as a
+timeline of its steps with the log lines written along the way. OTLP over HTTP
+only (protobuf or JSON, gzip); for gRPC put a Collector in between.
 [OTEL.md](OTEL.md) has the Collector snippet, the mapping and its limits.
 
 ## Alerts

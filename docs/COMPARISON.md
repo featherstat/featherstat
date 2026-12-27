@@ -14,7 +14,7 @@ to their owners; Featherstat is not connected with any of them.
 | Funnels | Yes | Yes [1] | Yes, not in the self-hosted edition [2] | Yes [8] | Yes [11] | Yes [17] |
 | Session replay | No | – | No [5] | Yes [8] | Yes [12] | Yes [17] |
 | Logs | Yes | – | – | – | Yes [13] | Yes [18] |
-| Trace view | No | – | – | – | Beta [14] | Yes [19] |
+| Trace view | Yes, for OpenTelemetry | – | – | – | Beta [14] | Yes [19] |
 | Uptime checks | Yes | – | – | – | – | Yes [20] |
 | Links to ad networks | No | Google Ads [1] | – | – | – | – |
 
@@ -22,8 +22,8 @@ to their owners; Featherstat is not connected with any of them.
 
 - No ad reports and no links to ad networks.
 - No session replay and no heatmaps.
-- No trace view. OpenTelemetry spans become request rows, and the spans are not
-  kept.
+- No service map drawn from traces, and no OTLP over gRPC without a Collector.
+  The trace view shows one request at a time.
 - One server is comfortable up to about one million events a day.
 - Visitor ids change every day. "Did this visitor come back next week" needs
   signed-in users and `featherstat.identify`.

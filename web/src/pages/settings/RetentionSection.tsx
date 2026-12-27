@@ -16,9 +16,11 @@ const DATASETS: { k: Exclude<RetentionKey, 'default_days'>; title: string; what:
   { k: 'requests', title: 'Requests', what: 'What your services handled' },
   { k: 'logs', title: 'Logs', what: 'Log lines with their messages and attributes' },
   { k: 'metrics', title: 'Metrics', what: 'Metric samples' },
+  { k: 'spans', title: 'Traces', what: 'Every step of a traced request' },
   { k: 'checks', title: 'Uptime checks', what: 'Every probe of every monitor' },
 ];
 const MAX_DAYS = 36500;
+const SPAN_DAYS = 7;
 const days = (d: number) => `${d.toLocaleString('en-US')} ${d === 1 ? 'day' : 'days'}`;
 
 export default function RetentionSection() {
@@ -43,6 +45,8 @@ export default function RetentionSection() {
       const ev = form.get('events');
       if (ev !== null) return ev === 0 ? null : ev;
     }
+    // traces go after a week unless told otherwise, or sooner when all data does
+    if (k === 'spans') return all && all > 0 ? Math.min(all, SPAN_DAYS) : SPAN_DAYS;
     return all && all > 0 ? all : null;
   };
   const effective = (k: Exclude<RetentionKey, 'default_days'>): number | null => {
@@ -54,6 +58,7 @@ export default function RetentionSection() {
     if (k === 'default_days') return 'forever';
     const f = fallback(k);
     if (k === 'sessions' && form.get('events') !== null) return f === null ? 'forever, as events' : `${f}, as events`;
+    if (k === 'spans' && f === SPAN_DAYS) return `${SPAN_DAYS}`;
     return f === null ? 'forever' : `${f}, as all data`;
   };
   const anyLimit = DATASETS.some((d) => effective(d.k) !== null);

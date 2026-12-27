@@ -98,8 +98,9 @@ curl -X POST $FS_URL/v1/logs \
 ```
 
 Log records become logs, metric points become metrics, and spans become request
-rows. **There is no trace view**: the spans themselves are not kept. OTLP over
-HTTP works, gRPC does not. [OTEL.md](../OTEL.md) has the full mapping and a
+rows. Open **Traces** to follow one request through your services, step by step;
+steps are kept for 7 days unless you change that. OTLP over HTTP works, gRPC does
+not. [OTEL.md](../OTEL.md) has the full mapping and a
 Collector example.
 
 ## CPU, memory, disk and log files

@@ -34,6 +34,7 @@ mod schema;
 mod scrub;
 mod seed;
 mod sqlguard;
+mod traces;
 mod transfer;
 mod trust;
 mod webui;

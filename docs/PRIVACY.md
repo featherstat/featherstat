@@ -27,6 +27,7 @@ you configure: uptime monitors, alert webhooks / email and the heartbeat URL.
 | `requests` | your backend, OpenTelemetry spans | service, host, kind, method, **route**, status, duration, bytes |
 | `logs` | your backend, OpenTelemetry, the agent's log files | service, host, level, **message**, **attributes** |
 | `metrics` | your backend, OpenTelemetry, the agent | name, host, service, value, **tags** |
+| `spans` | OpenTelemetry | one row per step of a traced request: service, host, name, kind, status, duration, trace and span ids, **message**, **attributes** |
 | `checks` | the uptime prober | monitor name, URL, result, latency, error text |
 
 Bold fields are free-form: they hold whatever is sent. Section 4 (scrubbing) is
@@ -306,7 +307,8 @@ middle, the next start rebuilds all rollups from the raw rows.
 
 ## 8. Retention and disk space
 
-- By default **raw rows are kept for ever**. Set `FEATHERSTAT_RAW_RETENTION_DAYS`
+- By default **raw rows are kept for ever**, except traces (`spans`), which go
+  after 7 days. Set `FEATHERSTAT_RAW_RETENTION_DAYS`
   (all datasets) and / or `FEATHERSTAT_RETENTION` (per dataset, e.g.
   `logs=14,requests=30,metrics=30,events=400`), or `PUT /api/admin/settings`
   (`retention.*`) at runtime. `sessions` follow `events` unless set.

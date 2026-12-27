@@ -323,6 +323,33 @@ pub fn run(app: &App, days: u32, events_per_day: u64, reset: bool) -> Result<()>
             route = pick(ROUTE, "random()"),
             status = pick(STATUS, "random()"),
         ))?;
+        // traces of a share of those requests: the request itself, what it did inside, the
+        // database, and for some a call into the worker (another service, same trace)
+        conn.execute_batch(&format!(
+            "INSERT INTO spans BY NAME
+             SELECT CAST(floor(r.ts + r.duration_ms * st.a) AS BIGINT) AS ts, CAST(floor(((r.duration_ms * st.a) % 1) * 1000) AS DOUBLE) AS us,
+               CASE WHEN st.s = '' THEN r.service ELSE st.s END AS service, CASE WHEN st.s = '' THEN r.host ELSE st.s || '-1' END AS host,
+               CASE WHEN st.i = 0 THEN r.method || ' ' || r.route ELSE st.n END AS name, st.k AS kind,
+               CASE WHEN r.status >= 500 AND st.i IN (0, 3) THEN 'error' ELSE 'ok' END AS status,
+               CASE WHEN st.i = 0 THEN 'root' WHEN st.k = 'server' THEN 'service' ELSE '' END AS entry,
+               round(r.duration_ms * st.d, 3) AS duration_ms, md5(r.t) AS trace_id, substr(md5(r.t || st.i), 1, 16) AS span_id,
+               CASE WHEN st.i = 0 THEN '' ELSE substr(md5(r.t || st.p), 1, 16) END AS parent_id,
+               CASE WHEN r.status >= 500 AND st.i = 3 THEN 'connection pool exhausted' ELSE '' END AS message,
+               CASE st.i WHEN 0 THEN CAST(json_object('http', json_object('request', json_object('method', r.method), 'response', json_object('status_code', CAST(r.status AS INTEGER)), 'route', r.route)) AS JSON)
+                 WHEN 3 THEN CAST(json_object('db', json_object('system', json_object('name', 'postgresql'), 'query', json_object('text', 'SELECT id, name FROM reports WHERE project_id = $1 LIMIT 50'))) AS JSON) END AS attrs,
+               r.site, CASE WHEN st.s = '' THEN r.origin ELSE st.s END AS origin
+             FROM (SELECT *, CAST(random() AS VARCHAR) || rowid AS t, random() < 0.3 AS far FROM requests WHERE ts >= {day0} AND ts < {day1} AND kind = 'http' AND random() < 0.12) r,
+               (SELECT unnest([
+                  {{'i': 0, 'p': 0, 's': '', 'n': '', 'k': 'server', 'a': 0.0, 'd': 1.0, 'far': false}},
+                  {{'i': 1, 'p': 0, 's': '', 'n': 'check session', 'k': 'internal', 'a': 0.02, 'd': 0.09, 'far': false}},
+                  {{'i': 2, 'p': 0, 's': '', 'n': 'load data', 'k': 'internal', 'a': 0.13, 'd': 0.45, 'far': false}},
+                  {{'i': 3, 'p': 2, 's': '', 'n': 'SELECT app.reports', 'k': 'client', 'a': 0.15, 'd': 0.38, 'far': false}},
+                  {{'i': 4, 'p': 0, 's': '', 'n': 'POST worker', 'k': 'client', 'a': 0.6, 'd': 0.25, 'far': true}},
+                  {{'i': 5, 'p': 4, 's': 'worker', 'n': 'POST /jobs', 'k': 'server', 'a': 0.63, 'd': 0.2, 'far': true}},
+                  {{'i': 6, 'p': 0, 's': '', 'n': 'render response', 'k': 'internal', 'a': 0.87, 'd': 0.11, 'far': false}}]) AS st)
+             WHERE r.far OR NOT st.far ORDER BY {order};",
+            order = if d > 0 { "trace_id, ts" } else { "ts" },
+        ))?;
         let logs = (events_per_day as f64 * 0.18 * mult * services) as i64;
         conn.execute_batch(&format!(
             "INSERT INTO logs

@@ -810,6 +810,7 @@ function RowDetail({ row, dataset, filter, onToggle, onClose }: {
   const keys = Object.keys(d).filter((k) => k !== 'ts' && k !== json);
   const extra = json && d[json] && typeof d[json] === 'object' ? (d[json] as Record<string, unknown>) : null;
   const sessionId = dataset.name === 'events' && typeof d.session_id === 'string' && d.session_id ? d.session_id : null;
+  const traceId = dataset.name === 'spans' ? d.trace_id : dataset.name === 'logs' ? extra?.trace_id : null;
   const lead = dataset.text_field && typeof d[dataset.text_field] === 'string' ? (d[dataset.text_field] as string) : '';
 
   const copy = () => {
@@ -839,6 +840,12 @@ function RowDetail({ row, dataset, filter, onToggle, onClose }: {
         {sessionId && (
           <Link className="btn btn--sm rx__open" to={`/sessions?session=${encodeURIComponent(sessionId)}`}>
             <Icon name="sessions" size={13} /> Open session
+          </Link>
+        )}
+
+        {typeof traceId === 'string' && traceId && (
+          <Link className="btn btn--sm rx__open" to={`/traces?trace=${encodeURIComponent(traceId)}&at=${row.ts}`}>
+            <Icon name="traces" size={13} /> Open trace
           </Link>
         )}
 

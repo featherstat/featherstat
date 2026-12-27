@@ -268,6 +268,7 @@ class World {
     this.site = site;
     this.rand = new Rand(seed);
     this.ops = new Rand(seed ^ 0x51ed270b);   // incidents, metrics, background chatter
+    this.spanRand = new Rand(seed ^ 0x7ace);  // traces: the other rows are the same without them
     this.sessions = 0;
     this.people = [];      // anonymous, recent; bounded
     this.members = [];     // signed-up accounts; bounded
@@ -384,17 +385,17 @@ class World {
     else if (r.chance(0.012)) ms *= r.between(4, 12);   // a GC pause, a cold cache
     ms = Math.max(1, Math.round(ms * 10) / 10);
     const ok = status < 400;
-    this.out('requests', {
-      ts: Math.round(ts), service, host, kind: 'http', method, route, status,
-      duration_ms: ms, bytes: !bytes ? 0 : ok ? Math.max(20, Math.round(r.lognormal(bytes, 0.35))) : r.int(60, 160),
-    });
+    const size = !bytes ? 0 : ok ? Math.max(20, Math.round(r.lognormal(bytes, 0.35))) : r.int(60, 160);
+    // Some requests arrive as an OpenTelemetry trace instead; the server makes the request row from it.
+    const traced = this.traced(key) ? this.trace(ts, { service, host, method, route, status, ms, size }) : null;
+    if (!traced) this.out('requests', { ts: Math.round(ts), service, host, kind: 'http', method, route, status, duration_ms: ms, bytes: size });
     const done = ts + ms;
     if (status >= 500) {
       const ref = this.ref();
       this.out('logs', {
         ts: Math.round(done), service, host, level: 'error',
         message: group === 'job' ? `job ${route.slice(5)} failed; ref ${ref}` : `${method} ${route} failed; ref ${ref}`,
-        attrs: { route, method, status, ref, duration_ms: ms,
+        attrs: { route, method, status, ref, duration_ms: ms, ...traced,
           error: status === 504 ? 'TimeoutError: database query timed out after 30 seconds'
             : hit && inc.kind === 'db' ? 'ConnectionError: server closed the connection unexpectedly'
               : r.pick(['PoolTimeout: no connection available (20 in use, 9 waiting)', 'ECONNRESET: connection reset by peer', 'ValidationError: missing required field', 'TypeError: cannot read properties of null']) },
@@ -406,6 +407,31 @@ class World {
       this.out('logs', { ts: Math.round(done), service, host, level: 'info', message: group === 'job' ? `job finished: ${route.slice(5)} in ${Math.round(ms)} ms` : `${method} ${route.replace(/:\w+/, r.id36(8))} ${status} ${Math.round(ms)}ms`, attrs: { status, duration_ms: ms } });
     }
     return { ok, status, ms, host };
+  }
+
+  /** One request in five of the api and the web server. (Over OpenTelemetry only the key says which project it is.) */
+  traced(key) { return TOKEN && ['api', 'web'].includes(ROUTES[key][0]) && this.spanRand.chance(0.2); }
+
+  /** The request as spans: checking the caller, a query or two, making the answer. */
+  trace(ts, { service, host, method, route, status, ms, size }) {
+    const r = this.spanRand, hex = (n) => Array.from({ length: n }, () => r.int(0, 15).toString(16)).join('');
+    const attr = (o) => Object.entries(o).map(([key, v]) => ({ key, value: typeof v === 'number' ? { intValue: String(v) } : { stringValue: v } }));
+    const trace_id = hex(32), root = hex(16), bad = status >= 500, spans = [];
+    // (whole milliseconds and the rest apart: nanoseconds since 1970 do not fit in a double)
+    const nano = (at) => { const t = ts + at, whole = Math.floor(t); return String(BigInt(whole) * 1000000n + BigInt(Math.floor((t - whole) * 1e6))); };
+    const span = (spanId, parentSpanId, name, kind, at, len, attrs, error) => spans.push({ traceId: trace_id, spanId, parentSpanId, name, kind,
+      startTimeUnixNano: nano(at), endTimeUnixNano: nano(at + len), attributes: attr(attrs), status: error ? { code: 2, message: error } : {} });
+    span(root, '', `${method} ${route}`, 2, 0, ms, { 'http.request.method': method, 'http.route': route, 'http.response.status_code': status, 'http.response.body.size': size }, bad ? `HTTP ${status}` : '');
+    if (service === 'api') {
+      const auth = ms * r.between(0.02, 0.08), work = ms * r.between(0.55, 0.85), load = hex(16), table = route.split('/').filter((p) => /^[a-z]+$/.test(p) && p !== 'api').pop() ?? 'workspaces';
+      span(hex(16), root, 'check session', 1, ms * 0.01, auth, {});
+      span(load, root, `load ${table}`, 1, ms * 0.01 + auth, work, {}, bad ? 'query failed' : '');
+      const n = r.int(1, 3);
+      for (let i = 0; i < n; i++) span(hex(16), load, `SELECT ${table}`, 1, ms * 0.01 + auth + (work * i) / n, (work / n) * 0.92, { 'db.system.name': 'postgresql', 'db.query.text': `SELECT * FROM ${table} WHERE workspace_id = $1` }, bad && i === n - 1 ? 'server closed the connection' : '');
+      span(hex(16), root, 'write response', 1, ms * 0.02 + auth + work, Math.max(0.01, ms * 0.96 - auth - work), { 'response.bytes': size });
+    } else span(hex(16), root, 'render', 1, ms * 0.1, ms * 0.8, {});
+    this.out('traces', { ts: Math.round(ts), otlp: { resource: { attributes: attr({ 'service.name': service, 'host.name': host }) }, scopeSpans: [{ spans }] } });
+    return { trace_id, span_id: root };
   }
 
   vendor(ts, key) {
@@ -705,7 +731,7 @@ class Timeline {
     world.out = (dataset, row) => {
       // requests, logs and metrics say which project they belong to, like the events do (a
       // sender with a source's ingest key need not: the key decides)
-      if (dataset !== 'events' && row.site === undefined) row.site = world.site;
+      if (dataset !== 'events' && dataset !== 'traces' && row.site === undefined) row.site = world.site;
       const sec = Math.floor(row.ts / 1000);
       let b = this.buckets.get(sec);
       if (!b) this.buckets.set(sec, (b = []));
@@ -736,7 +762,7 @@ class Timeline {
 
 // ───────────────────────────── shipping ─────────────────────────────
 
-const DATASETS = ['events', 'requests', 'logs', 'metrics'];
+const DATASETS = ['events', 'requests', 'logs', 'metrics', 'traces'];   // traces go out as OpenTelemetry
 const MAX_BATCH = 5000;
 const MAX_QUEUED = 400_000;          // rows held per dataset while the server is away
 
@@ -770,10 +796,10 @@ class Shipper {
         const t0 = performance.now();
         let problem = '';
         try {
-          const res = await fetch(`${BASE}/api/ingest/${dataset}`, {
+          const res = await fetch(dataset === 'traces' ? `${BASE}/v1/traces` : `${BASE}/api/ingest/${dataset}`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
-            body: JSON.stringify({ [dataset]: batch }),
+            body: JSON.stringify(dataset === 'traces' ? { resourceSpans: batch.map((t) => t.otlp) } : { [dataset]: batch }),
             signal: AbortSignal.timeout(15_000),
           });
           const text = await res.text();
@@ -815,7 +841,7 @@ class Shipper {
   status(seconds, note = '') {
     const l = this.lat.slice().sort((a, b) => a - b), pct = (p) => (l.length ? l[Math.min(l.length - 1, Math.floor(l.length * p))] : 0);
     const s = this.sent, clock = new Date().toTimeString().slice(0, 8);
-    const line = `[${clock}] sent ${s.events} ev / ${s.requests} req / ${s.logs} log / ${s.metrics} met` +
+    const line = `[${clock}] sent ${s.events} ev / ${s.requests} req / ${s.logs} log / ${s.metrics} met / ${s.traces} traces` +
       ` | accepted ${this.accepted} | errors ${this.errors}${this.dropped ? ` (dropped ${this.dropped})` : ''}` +
       ` | ingest p50 ${pct(0.5).toFixed(1)} ms p95 ${pct(0.95).toFixed(1)} ms` +
       ` | ${(this.window.events / seconds).toFixed(1)} ev/s, ${(this.window.sent / seconds).toFixed(0)} rows/s` +

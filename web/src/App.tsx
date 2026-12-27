@@ -16,6 +16,7 @@ const RetentionPage = lazy(() => import('./pages/RetentionPage'));
 const FlowsPage = lazy(() => import('./pages/FlowsPage'));
 const SessionsPage = lazy(() => import('./pages/SessionsPage'));
 const LogsPage = lazy(() => import('./pages/LogsPage'));
+const TracesPage = lazy(() => import('./pages/TracesPage'));
 const UptimePage = lazy(() => import('./pages/UptimePage'));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const AlertDetailPage = lazy(() => import('./pages/AlertDetailPage'));
@@ -79,6 +80,7 @@ export function App() {
         <Route path="flows" element={<Page><FlowsPage /></Page>} />
         <Route path="sessions" element={<Page><SessionsPage /></Page>} />
         <Route path="logs" element={<Page><LogsPage /></Page>} />
+        <Route path="traces" element={<Page><TracesPage /></Page>} />
         <Route path="uptime" element={<Page><UptimePage /></Page>} />
         <Route path="alerts" element={<Page><AlertsPage /></Page>} />
         <Route path="alerts/:id" element={<Page><AlertDetailPage /></Page>} />

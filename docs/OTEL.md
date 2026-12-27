@@ -1,14 +1,13 @@
 # OpenTelemetry (OTLP)
 
 Featherstat accepts OTLP over HTTP on the standard paths. Point an
-OpenTelemetry SDK or a Collector at it and logs, metrics and request statistics
-show up in the existing `logs`, `metrics` and `requests` datasets, with no code
-written against Featherstat.
+OpenTelemetry SDK or a Collector at it and logs, metrics, request statistics and
+traces show up in the `logs`, `metrics`, `requests` and `spans` datasets, with no
+code written against Featherstat.
 
-It is an adapter in front of those tables, **not a tracing backend**: spans are
-turned into one `requests` row each and then forgotten. There is no span
-storage, no trace view, no parent/child structure (see
-[What is not supported](#what-is-not-supported)).
+The **Traces** page lists the newest or slowest requests and opens each as a
+timeline of its steps. [What is not supported](#what-is-not-supported) has the
+limits.
 
 ## Point an SDK at it
 
@@ -104,8 +103,8 @@ Items are *rejected* only when they are unusable: a span without a start time, a
 data point whose value is missing, NaN or infinite, a metric without a name, a
 histogram point with more than 1024 buckets, or a new cumulative series once
 200 000 are being tracked. Things that are skipped
-by design (INTERNAL spans, the first point of a counter that was already
-running) are not rejections and are not reported.
+by design (traces left out by sampling, the first point of a counter that was
+already running) are not rejections and are not reported.
 
 ## Mapping
 
@@ -216,7 +215,7 @@ One row per SERVER, CONSUMER, CLIENT or PRODUCER span. `ts` is the span's start,
 | --- | --- | --- | --- |
 | SERVER, CONSUMER | `http` | `http.request.method` / `http.method`; else `messaging.operation.type` / `messaging.operation`; else `rpc.system.name` / `rpc.system`. Upper case. | `http.route`; else the span name without a leading method (`GET /users/{id}` → `/users/{id}`) |
 | CLIENT, PRODUCER | `vendor` | the HTTP method; else `db.operation.name` / `db.operation`; else the messaging operation; else the RPC system. Upper case. | `<what was called>: <span name>`, e.g. `postgresql: SELECT shop.users`, `api.stripe.com: POST`, `kafka: orders publish` |
-| INTERNAL, unspecified | not stored | | |
+| INTERNAL, unspecified | no `requests` row | | |
 
 - *What was called* is the first of: `peer.service`; `db.system.name` /
   `db.system`; `messaging.system`; `server.address` / `net.peer.name`; the host
@@ -241,14 +240,41 @@ attribute of the event, the span's name as `span`, and `trace_id` / `span_id`.
 A log record written during the same request carries the same `trace_id`:
 `attrs.trace_id:<id>` on the `logs` dataset lists both.
 
-Everything else about a span is dropped: its ids (a `requests` row has no
-column for them), the parent link, links, other events, other attributes,
-trace state, the status message.
+### Traces → `spans`
+
+Every span, of any kind, is also stored as it is, for the Traces page.
+
+| column | from |
+| --- | --- |
+| `trace_id`, `span_id`, `parent_id` | the ids, in lowercase hex; `parent_id` is empty for the first span |
+| `name`, `service`, `host` | the span and its resource |
+| `kind` | `server`, `client`, `producer`, `consumer` or `internal` |
+| `status` | `error` when the span's status is ERROR, or a server answered 5xx; else `ok` |
+| `message` | the status message |
+| `entry` | `root` when the span has no parent, `service` when it is where a trace entered another service, else empty |
+| `ts`, `us`, `duration_ms` | the start in milliseconds, the microseconds past it, and the length |
+| `attrs` | the span's attributes, scrubbed like log attributes |
+
+- **How long.** 7 days by default: Settings, Retention, or
+  `FEATHERSTAT_RETENTION=spans=14`. `0` keeps them for ever.
+- **How fast.** With 1.9 million steps stored on a laptop, the newest requests came
+  back in about 2 ms and one trace in 5 to 7 ms. "Slowest" over a day or more took
+  about 11 ms, at worst 21.
+- **How many.** All of them by default. Settings, Ingest rules, or
+  `FEATHERSTAT_TRACE_SAMPLE=10` stores about 10 of every 100 traces. The choice
+  is made from the trace id, so a trace is stored whole or not at all, on every
+  server alike. `requests` rows and exception logs are made from every span
+  either way: counts and response times do not change.
+- **Asking.** `spans` is a dataset like the others: charts, filters, alerts and
+  the SQL page can use it. `GET /api/traces` and `GET /api/traces/{id}` are in
+  [API.md](API.md).
+
+Dropped: links, events other than exceptions, trace state, scope attributes.
 
 ## What is not supported
 
-- **Traces as traces.** No span storage, no waterfall, no search by trace id
-  on requests, no service map. INTERNAL spans are discarded.
+- **A service map**, span links, and choosing which traces to keep by how they
+  ended (tail sampling). A Collector can do the last before sending here.
 - **OTLP/gRPC.** Use a Collector ([above](#grpc)).
 - **Profiles** (`/v1development/profiles`).
 - **Browser exporters.** The OTLP paths answer no CORS preflight. For pages,

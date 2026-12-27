@@ -328,6 +328,8 @@ pub static POLICY: &[Rule] = &[
     read("POST", "/api/flow", VIEW),
     read("GET", "/api/sessions", VIEW),
     read("GET", "/api/sessions/{id}/events", VIEW),
+    read("GET", "/api/traces", VIEW),
+    read("GET", "/api/traces/{id}", VIEW),
     read("GET", "/api/live", VIEW),
     read("GET", "/api/perf", VIEW),
     Rule { method: "POST", path: "/api/sql", access: Access::Sql, mutates: false, trail: Trail::Sql },

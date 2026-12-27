@@ -814,7 +814,7 @@ def main():
     rng2 = {"from": now - 2 * HOUR, "to": now2 + 5 * MIN}
     before = same_as_raw(root, rng2, "alpha on the old server", "alpha")
     before_web = same_as_raw(root, rng2, "alpha / web on the old server", "alpha", "web")
-    raw_counts = {t: one(root, f"select count(*) from {t} where site = 'alpha'") for t in ["events", "sessions", "requests", "logs", "metrics", "checks"]}
+    raw_counts = {t: one(root, f"select count(*) from {t} where site = 'alpha'") for t in ["events", "sessions", "requests", "logs", "metrics", "checks", "spans"]}
     props_before = one(root, "select count(*) from event_props where site = 'alpha'")
     st, d, _, _ = call("PUT", f"/api/dashboards/{by['Alpha board']['id']}", {"title": "Alpha board", "project": A, "widgets": [{"id": "w1", "type": "value"}]}, root)
     call("POST", "/api/alerts", {"name": "alpha errors", "query": {"series": [s("requests", "count", None, "status_class:5xx")]}, "condition": {"op": "above", "threshold": 5}, "project": "alpha", "source": "admin-service"}, root)

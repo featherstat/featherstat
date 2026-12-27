@@ -68,6 +68,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/flow", post(crate::analysis::flow))
         .route("/api/sessions", get(crate::analysis::sessions))
         .route("/api/sessions/{id}/events", get(crate::analysis::session_events))
+        .route("/api/traces", get(crate::traces::list))
+        .route("/api/traces/{id}", get(crate::traces::detail))
         .route("/api/dashboards", get(crate::meta::list_dashboards).post(crate::meta::create_dashboard))
         .route("/api/dashboards/{id}", get(crate::meta::get_dashboard).put(crate::meta::put_dashboard).delete(crate::meta::delete_dashboard))
         .route("/api/monitors", get(crate::monitors::list).post(crate::monitors::create))

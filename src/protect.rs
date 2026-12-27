@@ -44,6 +44,9 @@ pub struct ProtectArgs {
     /// Circuit breaker: rows per second accepted over all ingest endpoints (0 = off; default 50000)
     #[arg(long, env = "FEATHERSTAT_MAX_ROWS_PER_S")]
     pub max_rows_per_s: Option<f64>,
+    /// Share of traces whose spans are stored, in percent (default 100; 0 stores none)
+    #[arg(long, env = "FEATHERSTAT_TRACE_SAMPLE")]
+    pub trace_sample: Option<f64>,
     /// Drop beacons whose `site` is not a registered site (true/false; default false)
     #[arg(long, env = "FEATHERSTAT_KNOWN_SITES_ONLY")]
     pub known_sites_only: Option<String>,
@@ -117,6 +120,9 @@ pub struct IngestCfg {
     pub idempotency_window_s: i64,
     /// OTLP exports are de-duplicated by a hash of their body for this long (0 = off).
     pub otlp_dedupe_window_s: i64,
+    /// Share of traces whose spans are stored, in percent (0 = none). A trace is kept whole
+    /// or not at all; `requests` and error logs come from every span either way.
+    pub trace_sample_pct: f64,
 }
 
 impl Default for IngestCfg {
@@ -141,6 +147,7 @@ impl Default for IngestCfg {
             max_event_age_days: 730,
             idempotency_window_s: 86_400,
             otlp_dedupe_window_s: 3600,
+            trace_sample_pct: 100.0,
         }
     }
 }
@@ -171,7 +178,11 @@ pub struct RetentionCfg {
     pub logs: Option<i64>,
     pub metrics: Option<i64>,
     pub checks: Option<i64>,
+    /// Trace spans are many and only useful while fresh: 7 days unless set here (or fewer, when `default_days` is).
+    pub spans: Option<i64>,
 }
+
+const SPAN_DAYS: i64 = 7;
 
 impl RetentionCfg {
     /// Days of raw rows kept for a dataset, None = keep everything.
@@ -184,6 +195,7 @@ impl RetentionCfg {
             "logs" => self.logs,
             "metrics" => self.metrics,
             "checks" => self.checks,
+            "spans" => self.spans.or(Some(self.default_days.filter(|d| *d > 0).map_or(SPAN_DAYS, |d| d.min(SPAN_DAYS)))),
             _ => None,
         };
         own.or(self.default_days).filter(|d| *d > 0)
@@ -204,6 +216,7 @@ impl RetentionCfg {
                 "logs" => r.logs = Some(days),
                 "metrics" => r.metrics = Some(days),
                 "checks" => r.checks = Some(days),
+                "spans" => r.spans = Some(days),
                 "default" | "*" => r.default_days = Some(days),
                 other => bail!("FEATHERSTAT_RETENTION: unknown dataset '{other}'"),
             }
@@ -238,6 +251,9 @@ impl Settings {
         }
         if let Some(v) = a.max_rows_per_s {
             s.ingest.max_rows_per_s = v.max(0.0);
+        }
+        if let Some(v) = a.trace_sample {
+            s.ingest.trace_sample_pct = v;
         }
         if let Some(v) = &a.known_sites_only {
             s.ingest.known_sites_only = truthy(v).map_err(|e| anyhow!("FEATHERSTAT_KNOWN_SITES_ONLY: {e}"))?;
@@ -289,6 +305,9 @@ impl Settings {
             if !(v >= 0.0 && v.is_finite()) {
                 bail!("ingest.{name} must be a number >= 0");
             }
+        }
+        if !(0.0..=100.0).contains(&i.trace_sample_pct) {
+            bail!("ingest.trace_sample_pct must be between 0 and 100");
         }
         if i.max_event_age_days < 0 || i.idempotency_window_s < 0 || i.otlp_dedupe_window_s < 0 {
             bail!("ingest: ages and windows must be >= 0");
@@ -1233,7 +1252,7 @@ mod tests {
         assert!(Settings::overlay(&base, &json!({"ingest": {"no_such": 1}})).is_err());
         assert!(Settings::overlay(&base, &json!({"ingest": {"beacon_ip_rate": -1}})).is_err());
         assert!(Settings::overlay(&base, &json!({"scrub": {"rules": [{"name": "x", "pattern": "("}]}})).is_err());
-        assert!(Settings::from_args(&ProtectArgs { retention: Some("spans=3".into()), ..Default::default() }, None).is_err());
+        assert!(Settings::from_args(&ProtectArgs { retention: Some("widgets=3".into()), ..Default::default() }, None).is_err());
         assert_eq!(rate_spec("20").unwrap(), (20.0, 80.0));
     }
 

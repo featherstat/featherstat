@@ -13,7 +13,7 @@
 
 use crate::api::St;
 use crate::app::{now_ms, App};
-use crate::ingest::{Row, Val, LOGS, METRICS, REQUESTS};
+use crate::ingest::{Row, Val, LOGS, METRICS, REQUESTS, SPANS};
 use crate::journal::Ticket;
 use crate::schema::{Ms, MIN};
 use ahash::AHashMap;
@@ -653,6 +653,9 @@ pub mod pb {
         #[prost(bytes = "vec", tag = "2")]
         #[serde(deserialize_with = "de::hex")]
         pub span_id: Vec<u8>,
+        #[prost(bytes = "vec", tag = "4")]
+        #[serde(deserialize_with = "de::hex")]
+        pub parent_span_id: Vec<u8>,
         #[prost(string, tag = "5")]
         #[serde(deserialize_with = "de::nd")]
         pub name: String,
@@ -692,6 +695,9 @@ pub mod pb {
     #[derive(Clone, PartialEq, prost::Message, Deserialize)]
     #[serde(default, rename_all = "camelCase")]
     pub struct SpanStatus {
+        #[prost(string, tag = "2")]
+        #[serde(deserialize_with = "de::nd")]
+        pub message: String,
         #[prost(int32, tag = "3")]
         #[serde(deserialize_with = "de::en")]
         pub code: i32,
@@ -927,6 +933,7 @@ pub struct Out {
     pub requests: Vec<Row>,
     pub logs: Vec<Row>,
     pub metrics: Vec<Row>,
+    pub spans: Vec<Row>,
     /// spans / data points / log records that could not be used
     pub rejected: i64,
     pub why: &'static str,
@@ -971,6 +978,62 @@ fn request_row(ts: Ms, res: &Res, kind: &'static str, method: &str, route: &str,
             Val::N(bytes),
         ],
     }
+}
+
+/// The span itself, for the trace view. None: it does not say which trace it belongs to.
+fn span_row(sp: &pb::Span, res: &Res, now: Ms) -> Option<Row> {
+    let (trace, span) = (hex(&sp.trace_id)?, hex(&sp.span_id)?);
+    let parent = hex(&sp.parent_span_id).unwrap_or_default();
+    let kind = match sp.kind {
+        KIND_SERVER => "server",
+        KIND_CLIENT => "client",
+        KIND_PRODUCER => "producer",
+        KIND_CONSUMER => "consumer",
+        _ => "internal",
+    };
+    let entry = match sp.kind {
+        _ if parent.is_empty() => "root",
+        KIND_SERVER | KIND_CONSUMER => "service",
+        _ => "",
+    };
+    let (code, message) = sp.status.as_ref().map(|s| (s.code, s.message.as_str())).unwrap_or((0, ""));
+    // (a server that answered 5xx failed, also when its instrumentation leaves the status unset)
+    let http = || sp.attributes.iter().find(|kv| kv.key == "http.response.status_code" || kv.key == "http.status_code").and_then(|kv| kv.value.as_ref()?.int_value);
+    let failed = code == STATUS_ERROR || (code == 0 && sp.kind == KIND_SERVER && http().is_some_and(|c| c >= 500));
+    let mut a = Obj::default();
+    for kv in &sp.attributes {
+        a.put_kv(kv, MAX_ATTR_VALUE);
+    }
+    for (k, v) in &res.extra {
+        if !a.has(k) {
+            a.put(k, v.clone());
+        }
+    }
+    let ts = ms(sp.start_time_unix_nano, now);
+    Some(Row {
+        ts,
+        v: vec![
+            Val::S(res.service.clone()),
+            Val::S(res.host.clone()),
+            Val::S(clip(&sp.name, 256).to_string()),
+            Val::S(kind.into()),
+            Val::S(if failed { "error" } else { "ok" }.into()),
+            Val::S(entry.into()),
+            Val::N(Some(sp.end_time_unix_nano.saturating_sub(sp.start_time_unix_nano) as f64 / 1e6)),
+            Val::S(trace),
+            Val::S(span),
+            Val::S(parent),
+            Val::N(Some((sp.start_time_unix_nano / 1000 % 1000) as f64)),
+            Val::S(clip(message, 1024).to_string()),
+            a.finish(),
+        ],
+    })
+}
+
+/// Whether a trace belongs to the stored share. Decided by its id alone, so every service
+/// (and every server) keeps or leaves out the same traces, whole.
+pub fn sampled(trace_id: &str, pct: f64) -> bool {
+    pct >= 100.0 || ((xxhash_rust::xxh3::xxh3_64(trace_id.as_bytes()) % 10_000) as f64) < pct * 100.0
 }
 
 // --------------------------------------------------------------------- logs
@@ -1432,6 +1495,7 @@ pub fn map_traces(req: &pb::TracesRequest, now: Ms, out: &mut Out) {
                     let at = if e.time_unix_nano != 0 { e.time_unix_nano } else { sp.end_time_unix_nano };
                     out.logs.push(log_row(ms(at, now), &res, "error", &message, a));
                 }
+                out.spans.extend(span_row(sp, &res, now));
                 let (server, kind) = match sp.kind {
                     KIND_SERVER | KIND_CONSUMER => (true, "http"),
                     KIND_CLIENT | KIND_PRODUCER => (false, "vendor"),
@@ -1621,11 +1685,12 @@ fn process(app: &App, sender: &crate::auth::KeyInfo, signal: Signal, enc: Enc, g
             return Ok((vec![ticket], 0, ""));
         }
     }
-    let out = convert(signal, enc, gzip, body, now, &DELTAS.of(app).0)?;
-    let rows = out.requests.len() + out.logs.len() + out.metrics.len();
+    let mut out = convert(signal, enc, gzip, body, now, &DELTAS.of(app).0)?;
+    out.spans.retain(|r| sampled(r.s(7), cfg.ingest.trace_sample_pct));
+    let rows = out.requests.len() + out.logs.len() + out.metrics.len() + out.spans.len();
     app.protect.breaker.charge(rows, &cfg.ingest, now);
-    let mut tickets = Vec::with_capacity(2);
-    for (ds, rows) in [(REQUESTS, out.requests), (LOGS, out.logs), (METRICS, out.metrics)] {
+    let mut tickets = Vec::with_capacity(3);
+    for (ds, rows) in [(REQUESTS, out.requests), (LOGS, out.logs), (METRICS, out.metrics), (SPANS, out.spans)] {
         if !rows.is_empty() {
             let mut rows = rows;
             app.stamp_rows(ds, &mut rows, sender, None);
@@ -1746,6 +1811,7 @@ mod tests {
         assert_eq!(names(REQUESTS), ["service", "host", "kind", "method", "route", "status", "status_class", "duration_ms", "bytes", "site", "origin"]);
         assert_eq!(names(LOGS), ["service", "host", "level", "message", "attrs", "site", "origin"]);
         assert_eq!(names(METRICS), ["name", "host", "service", "value", "tags", "site", "origin"]);
+        assert_eq!(names(SPANS), ["service", "host", "name", "kind", "status", "entry", "duration_ms", "trace_id", "span_id", "parent_id", "us", "message", "attrs", "site", "origin"]);
         // (rows are built without project and source: `App::stamp_rows` adds them from the key)
     }
 
@@ -1812,6 +1878,19 @@ mod tests {
         // no http.route: the span name, never the raw path
         assert_eq!(req(&a.requests[4]), ("GET", "GET", 200.0, "http"));
 
+        // every span with ids is kept for the trace view, whatever its kind
+        assert_eq!(format!("{:?}", a.spans), format!("{:?}", b.spans));
+        assert_eq!(a.spans.iter().map(|s| (s.s(2), s.s(3), s.s(4), s.s(5))).collect::<Vec<_>>(), [
+            ("GET /users/{id}", "server", "ok", "root"),
+            ("POST", "client", "error", "root"),
+            ("SELECT shop.users", "client", "ok", "root"),
+            ("render", "internal", "error", "root"),
+            ("orders process", "consumer", "error", "root"),
+            ("GET", "server", "ok", "root"),
+        ]);
+        let s = &a.spans[1];
+        assert_eq!((s.s(7), s.s(8), s.n(6), s.s(11)), ("5b8efff798038103d269b633813fc60c", "eee19b7ec3c1b175", Some(100.0), "upstream"));
+
         let l = &a.logs[0];
         assert_eq!((l.ts, l.s(0), l.s(2), l.s(3)), (1_766_534_400_035, "shop", "error", "bad id"));
         assert_eq!(
@@ -1822,9 +1901,36 @@ mod tests {
     }
 
     #[test]
+    fn spans_know_where_they_belong() {
+        let span = |kind: i32, parent: Vec<u8>, start: u64| pb::Span { trace_id: vec![1; 16], span_id: vec![2; 8], parent_span_id: parent, name: "x".into(), kind, start_time_unix_nano: start, end_time_unix_nano: start + 1_500, ..Default::default() };
+        let res = resource(None);
+        let row = |kind, parent, start| span_row(&span(kind, parent, start), &res, NOW).unwrap();
+        assert_eq!(row(KIND_SERVER, vec![], T0).s(5), "root");
+        assert_eq!(row(KIND_SERVER, vec![0; 8], T0).s(5), "root");
+        assert_eq!(row(KIND_SERVER, vec![3; 8], T0).s(5), "service");
+        assert_eq!(row(KIND_CONSUMER, vec![3; 8], T0).s(5), "service");
+        assert_eq!(row(KIND_CLIENT, vec![3; 8], T0).s(5), "");
+        let r = row(1, vec![3; 8], T0 + 1_234_567);
+        assert_eq!((r.s(9), r.n(10), r.n(6)), ("0303030303030303", Some(234.0), Some(0.0015)));
+        // without ids there is no trace to show
+        assert!(span_row(&pb::Span { trace_id: vec![], ..span(1, vec![], T0) }, &res, NOW).is_none());
+        assert!(span_row(&pb::Span { span_id: vec![0; 8], ..span(1, vec![], T0) }, &res, NOW).is_none());
+    }
+
+    #[test]
+    fn sampling_keeps_about_the_share_asked_for() {
+        let ids: Vec<String> = (0..20_000).map(|i| format!("{i:032x}")).collect();
+        let kept = |pct: f64| ids.iter().filter(|i| sampled(i, pct)).count();
+        assert_eq!((kept(0.0), kept(100.0)), (0, 20_000));
+        assert!((1_800..2_200).contains(&kept(10.0)), "{}", kept(10.0));
+        // a trace kept at a low share is kept at every higher one
+        assert!(ids.iter().filter(|i| sampled(i, 5.0)).all(|i| sampled(i, 50.0)));
+    }
+
+    #[test]
     fn span_status_mapping() {
         let status = |kind: i32, http: Option<i64>, code: i32| {
-            let mut sp = pb::Span { name: "x".into(), kind, start_time_unix_nano: T0, end_time_unix_nano: T0 + 1, status: Some(pb::SpanStatus { code }), ..Default::default() };
+            let mut sp = pb::Span { name: "x".into(), kind, start_time_unix_nano: T0, end_time_unix_nano: T0 + 1, status: Some(pb::SpanStatus { code, ..Default::default() }), ..Default::default() };
             if let Some(h) = http {
                 sp.attributes.push(pb::KeyValue { key: "http.response.status_code".into(), value: Some(pb::AnyValue { int_value: Some(h), ..Default::default() }) });
             }
@@ -2211,6 +2317,7 @@ mod tests {
         let i = |v: i64| pb::AnyValue { int_value: Some(v), ..Default::default() };
         let spans: Vec<pb::Span> = (0..10_000u64)
             .map(|n| pb::Span {
+                parent_span_id: vec![],
                 trace_id: (n as u128 + 1).to_be_bytes().to_vec(),
                 span_id: (n + 1).to_be_bytes().to_vec(),
                 name: format!("GET /api/v1/items/{{id}}/{}", n % 40),

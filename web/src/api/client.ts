@@ -8,7 +8,7 @@ import type {
   Source, SourceCreated, SourceInput, SourceKeysResponse, SourceType,
   Health, Me, Monitor, MonitorInput, MonitorsResponse, OkResponse, Perf, QueryBatchRequest,
   QueryBatchResponse, RetentionRequest, RetentionResponse, RowsRequest, RowsResponse, Schema,
-  SessionEventsResponse, SessionsParams, SessionsResponse, SqlRequest, SqlResponse,
+  SessionEventsResponse, SessionsParams, TraceDetail, TracesParams, TracesResponse, SessionsResponse, SqlRequest, SqlResponse,
   ValuesParams, ValuesResponse,
   EraseResponse, Erasure, IngestStats, PrivacySubjectRequest, RetentionResponse13, RetentionRun, ScrubTestRequest, ScrubTestResponse,
   SettingsPatch, SettingsResponse, Site, SiteInput, SitesResponse,
@@ -166,6 +166,10 @@ export const getSessions = (p: SessionsParams, signal?: AbortSignal) =>
   get<SessionsResponse>('/api/sessions', { ...p }, signal);
 export const getSessionEvents = (sessionId: string, signal?: AbortSignal) =>
   get<SessionEventsResponse>(`/api/sessions/${enc(sessionId)}/events`, undefined, signal);
+
+// Traces
+export const getTraces = (p: TracesParams, signal?: AbortSignal) => get<TracesResponse>('/api/traces', { ...p }, signal);
+export const getTrace = (id: string, at: number | null, signal?: AbortSignal) => get<TraceDetail>(`/api/traces/${enc(id)}`, { at }, signal);
 
 // §6
 export const listDashboards = (signal?: AbortSignal) => get<DashboardListResponse>('/api/dashboards', undefined, signal);

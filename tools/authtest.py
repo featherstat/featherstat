@@ -199,6 +199,8 @@ ROUTES = [
     ("POST", "/api/retention", "/api/retention", {**RANGE, "start_filter": "", "unit": "day", "periods": 3, "actor": "visitor"}, "view"),
     ("POST", "/api/flow", "/api/flow", {**RANGE, "direction": "after", "depth": 2}, "view"),
     ("GET", "/api/sessions", f"/api/sessions?from={T - 3600_000}&to={T}", None, "view"),
+    ("GET", "/api/traces", f"/api/traces?from={T - 3600_000}&to={T}", None, "view"),
+    ("GET", "/api/traces/{id}", "/api/traces/abc123", None, "view"),
     ("GET", "/api/sessions/{id}/events", "/api/sessions/1/events", None, "view"),
     ("GET", "/api/dashboards", "/api/dashboards", None, "view"),
     ("POST", "/api/dashboards", "/api/dashboards", {"title": "matrix"}, "edit"),

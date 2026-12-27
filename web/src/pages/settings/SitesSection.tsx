@@ -249,6 +249,20 @@ function GlobalLimits({ ingest, stats }: { ingest: SettingsForm<'ingest'>; stats
       <section className="panel set-card">
         <div className="set-card__head">
           <div>
+            <h3 className="set-card__title">Traces</h3>
+            <p className="set-text">Traces take more room than anything else a busy backend sends. Storing a share of them keeps the picture and saves the disk.</p>
+          </div>
+        </div>
+        <div className="set-rows">
+          <NumberRow form={ingest} k="trace_sample_pct" title="Traces to store" unit="percent" max={100} zero="none stored">
+            A trace is stored whole or not at all. Request counts, response times and errors always include every request.
+          </NumberRow>
+        </div>
+      </section>
+
+      <section className="panel set-card">
+        <div className="set-card__head">
+          <div>
             <h3 className="set-card__title">Circuit breaker</h3>
             <p className="set-text">A last line of defence against a flood. When more rows arrive than the limit, from all sources together, the server refuses new data for a short while (<code>503</code>, senders retry) and then tries again.</p>
           </div>

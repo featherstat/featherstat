@@ -10,7 +10,7 @@
 //! text; only when that finds something are they parsed, cleaned value by value and
 //! written back, so they stay valid JSON.
 
-use crate::ingest::{Row, Val, CHECKS, EVENTS, LOGS, METRICS, REQUESTS};
+use crate::ingest::{Row, Val, CHECKS, EVENTS, LOGS, METRICS, REQUESTS, SPANS};
 use ahash::AHashSet;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as J;
@@ -857,6 +857,12 @@ impl Scrubber {
             }
             // tags
             METRICS => self.col(row, 4),
+            // name, status message, attrs
+            SPANS => {
+                self.col(row, 2);
+                self.col(row, 11);
+                self.col(row, 12);
+            }
             // url, error
             CHECKS => {
                 self.col(row, 1);

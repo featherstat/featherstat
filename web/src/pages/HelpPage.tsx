@@ -236,9 +236,9 @@ const SECTIONS: Section[] = [
           <li><b>Retries.</b> A <code>202</code> means the rows are safely on disk. If you get anything else, or no answer, send the request again.</li>
         </ul>
         <h3>OpenTelemetry</h3>
-        <p>If your services already use an OpenTelemetry SDK or Collector, point it here instead of writing code. Logs and metrics are stored as they are; each incoming request and outgoing call in a trace becomes a row under Requests.</p>
+        <p>If your services already use an OpenTelemetry SDK or Collector, point it here instead of writing code. Logs and metrics are stored as they are; each incoming request and outgoing call becomes a row under Requests, and the whole trace opens on the <Link to="/traces">Traces</Link> page.</p>
         <Code>{OTEL_ENV}</Code>
-        <p>Only OTLP over HTTP is accepted; a Collector can convert from gRPC. Traces are summarised, not stored span by span, so there is no trace view.</p>
+        <p>Only OTLP over HTTP is accepted; a Collector can convert from gRPC. Traces are kept for 7 days unless you change it under Settings, Retention.</p>
       </>
     ),
   },

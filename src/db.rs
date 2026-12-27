@@ -221,7 +221,9 @@ impl Db {
         let mut needs_rebuild = false;
         // (a file from before signatures existed has derived tables but no signature)
         let unsigned = known.is_none() && run(&conn, "SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'r\\_%' ESCAPE '\\'").map(|t| t.rows[0][0].as_i64().unwrap_or(0) > 0).unwrap_or(false);
-        if unsigned || matches!(&known, Some(k) if *k != sig) {
+        // a file from the version just before a dataset was added: its rollups are all still right
+        let before = format!("{:016x}", xxhash_rust::xxh3::xxh3_64(format!("{}{}", crate::schema::ddl_without(&crate::schema::ADDED), crate::schema::stage_ddl_without(&crate::schema::ADDED)).as_bytes()));
+        if unsigned || matches!(&known, Some(k) if *k != sig && *k != before) {
             let raw: Vec<&str> = crate::schema::DATASETS.iter().map(|d| d.name).collect();
             let tables = run(&conn, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'")?;
             for t in tables.rows.iter().map(|r| r[0].key()) {

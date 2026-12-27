@@ -24,7 +24,8 @@ pub const LOGS: usize = 3;
 pub const METRICS: usize = 4;
 pub const CHECKS: usize = 5;
 pub const EVENT_PROPS: usize = 6;
-pub const NDS: usize = 7;
+pub const SPANS: usize = 7;
+pub const NDS: usize = 8;
 
 /// Property values longer than this are text, not dimensions: they are not rolled up.
 const MAX_PROP_VALUE: usize = 200;
@@ -145,7 +146,7 @@ impl Row {
     }
 }
 
-fn empty_row(ds_idx: usize, ts: Ms) -> Row {
+pub(crate) fn empty_row(ds_idx: usize, ts: Ms) -> Row {
     let v = DATASETS[ds_idx]
         .fields
         .iter()

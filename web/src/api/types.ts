@@ -366,6 +366,55 @@ export interface SessionEventsResponse {
   ms: number;
 }
 
+// ------------------------------------------------------------------- traces
+
+/** A request into a service: the start of a trace, or where it entered another service. */
+export interface TraceEntry {
+  ts: Ms;
+  /** Microseconds past `ts`. */
+  us: number;
+  trace_id: string;
+  span_id: string;
+  parent_id: string;
+  service: string;
+  host: string;
+  name: string;
+  kind: string;
+  entry: 'root' | 'service' | '';
+  status: 'ok' | 'error';
+  message: string;
+  duration_ms: number;
+  site: string;
+}
+
+export interface TraceSpan extends TraceEntry {
+  origin: string;
+  attrs: Record<string, unknown> | null;
+}
+
+export interface TracesParams {
+  from: Ms;
+  to: Ms;
+  filter?: string;
+  sort?: 'newest' | 'slowest';
+  limit?: number;
+  before?: string | null;
+}
+
+export interface TracesResponse {
+  traces: TraceEntry[];
+  next: string | null;
+  ms: number;
+}
+
+export interface TraceDetail {
+  trace_id: string;
+  spans: TraceSpan[];
+  logs: { ts: Ms; service: string; level: string; message: string; span_id: string | null }[];
+  truncated: boolean;
+  ms: number;
+}
+
 // ------------------------------------------------------------ §6 dashboards
 
 export type WidgetType =
@@ -1148,6 +1197,7 @@ export interface IngestSettings {
   max_event_age_days: number;
   idempotency_window_s: number;
   otlp_dedupe_window_s: number;
+  trace_sample_pct: number;
 }
 
 export interface ScrubSettings {
@@ -1168,7 +1218,7 @@ export interface PrivacySettings {
   user_attr_keys: string[];
 }
 
-export type RetentionKey = 'default_days' | 'events' | 'sessions' | 'requests' | 'logs' | 'metrics' | 'checks';
+export type RetentionKey = 'default_days' | 'events' | 'sessions' | 'requests' | 'logs' | 'metrics' | 'checks' | 'spans';
 export type RetentionSettings = Record<RetentionKey, number | null>;
 
 export interface ServerSettings {

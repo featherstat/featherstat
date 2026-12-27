@@ -392,6 +392,41 @@ pub static DATASETS: LazyLock<Vec<Dataset>> = LazyLock::new(|| {
             ),
             rollups: vec![RollupDef { id: "kv", dims: &["site", "name", "pkey", "pval"], measures: &["value"], levels: Q15, uniq: true, hist: None }],
         },
+        // One step of a request on its way through the services (src/traces.rs). Datasets are
+        // numbered by position (the journal stores the number), so new ones go at the end;
+        // `ADDED` names them, which spares existing databases a rebuild.
+        Dataset {
+            name: "spans",
+            label: "Trace spans",
+            description: "One step of a traced request: work inside a service, or a call it made.",
+            fields: vec![
+                s("service", "Service"),
+                s("host", "Host"),
+                s("name", "Name"),
+                s("kind", "Kind"),
+                s("status", "Status"),
+                // root = the start of a trace, service = where the request entered another service
+                s("entry", "Entry point"),
+                n("duration_ms", "Duration"),
+                s("trace_id", "Trace id"),
+                s("span_id", "Span id"),
+                s("parent_id", "Parent span id"),
+                Field { name: "us", ty: FType::Num, label: "Microseconds past the millisecond", measure: false },
+                s("message", "Status message"),
+                Field { name: "attrs", ty: FType::Json, label: "Attributes", measure: false },
+                s("site", "Project"),
+                s("origin", "Source"),
+            ],
+            default_uniq: None,
+            text_field: "name",
+            json_field: Some("attrs"),
+            uniq_field: None,
+            delta_rows: false,
+            // a closed day in trace order: one trace is one short stretch of it
+            cluster: &["trace_id"],
+            view_sql: None,
+            rollups: vec![RollupDef { id: "svc", dims: &["site", "origin", "service", "entry", "status"], measures: &["duration_ms"], levels: ALL, uniq: false, hist: Some("duration_ms") }],
+        },
     ]
 });
 
@@ -490,10 +525,19 @@ pub fn upgrade_ddl(ds: &Dataset, have: &[String]) -> Vec<String> {
     ds.fields.iter().filter(|f| !have.iter().any(|h| h == f.name)).map(|f| format!("ALTER TABLE {} ADD COLUMN {} {}", ds.name, f.name, Dataset::ddl_type(f))).collect()
 }
 
+/// Datasets that did not exist in earlier versions. A database written before them needs
+/// their (empty) tables, not a rebuild of everything else (see `Db::open`).
+pub const ADDED: [&str; 1] = ["spans"];
+
 /// All DDL, idempotent.
 pub fn ddl() -> String {
+    ddl_without(&[])
+}
+
+/// The DDL as a version without these datasets had it.
+pub fn ddl_without(skip: &[&str]) -> String {
     let mut out = String::new();
-    for ds in DATASETS.iter() {
+    for ds in DATASETS.iter().filter(|d| !skip.contains(&d.name)) {
         let cols: Vec<String> = ds.fields.iter().map(|f| format!("{} {}", f.name, Dataset::ddl_type(f))).collect();
         match ds.view_sql {
             Some(sql) => out += &format!("CREATE OR REPLACE VIEW {} AS {sql};\n", ds.name),
@@ -537,8 +581,12 @@ pub fn ddl() -> String {
 /// Stage tables (emptied on every flush): raw columns plus the
 /// first-seen masks for events and the `_new` flag for session deltas.
 pub fn stage_ddl() -> String {
+    stage_ddl_without(&[])
+}
+
+pub fn stage_ddl_without(skip: &[&str]) -> String {
     let mut out = String::new();
-    for ds in DATASETS.iter() {
+    for ds in DATASETS.iter().filter(|d| !skip.contains(&d.name)) {
         let cols: Vec<String> = ds
             .fields
             .iter()
